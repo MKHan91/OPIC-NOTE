@@ -1,0 +1,85 @@
+// 사이클 2: 조깅·걷기와 공원 가기 · 날씨·계절 · 공원 약속 · 건강
+export const c2: Record<string, string[]> = {
+  'c2-mon1': [
+    "0 Well, *when it comes to* parks, *I'd say* my favorite one is the riverside park near my apartment.",
+    "1 *First of all*, it is really big, and it has a long walking path along the river. *On top of that*, there are many trees and benches, so it is cool even in summer. On weekends, you can see families having picnics and people riding bikes.",
+    "2 *What I like most is* the view at sunset. The sky turns orange over the river, and it makes me feel calm.",
+    "3 *That's why* I go there almost every weekend.",
+  ],
+  'c2-mon2': [
+    "0 *I usually* go jogging three times a week, mostly early in the morning before work.",
+    "1 First, I stretch for about five minutes at home. *After that*, I jog along the river for thirty minutes while listening to music. When I finish, I walk slowly to cool down and drink some water.",
+    "2 But *depending on* the weather, I change my plan. If it rains, I just walk on a treadmill at the gym.",
+    "3 *To be honest*, getting up early is hard, but *it really helps me* start the day with more energy.",
+  ],
+  'c2-tue1': [
+    "0 I started jogging about three years ago. *At that time*, I was sitting at my desk all day, and I had gained a lot of weight.",
+    "1 One day, my coworker asked me to join him for a short run after work, so I decided to try it.",
+    "2 The first day was terrible. I ran for only five minutes, and I was completely out of breath.",
+    "3 But I didn't give up. I ran a little longer every week, and *before I knew it*, I could run for thirty minutes without stopping.",
+    "4 *Looking back*, starting small was the key. *Since then*, jogging has become an important part of my life.",
+  ],
+  'c2-tue2': [
+    "0 *I still remember* one Sunday last spring. I was jogging in the park near my home, and the weather was perfect.",
+    "1 I was running along the river as usual and listening to my favorite songs.",
+    "2 *But then*, a small dog suddenly ran in front of me. I tried to avoid it, and I fell down and hurt my knee.",
+    "3 *Luckily*, the owner ran over and helped me right away. She was a nurse, so she cleaned my knee and gave me a bandage.",
+    "4 It hurt for a few days, but *I was so relieved* that it wasn't serious. *Since then*, I always watch out for dogs when I run.",
+  ],
+  'c2-fri1': [
+    "0 When I was a child, the parks in my neighborhood *used to* be very simple. There was only a small playground with a slide and a few swings.",
+    "1 *These days*, parks are much bigger and nicer. They have walking paths, exercise machines, and even free Wi-Fi. You can also see many people walking their dogs.",
+    "2 I think parks have improved *mainly because* people care more about their health and free time now.",
+    "3 *Personally*, I'm really happy about these changes. *Compared to* the past, I spend much more time in parks now.",
+  ],
+  'c2-fri2': [
+    "0 *One issue people often talk about is* air pollution. On some days, the fine dust is so bad that it is not safe to exercise outside.",
+    "1 *I think it's because* there are so many cars and factories around big cities.",
+    "2 *As a result*, people check the air quality on an app before they go out. If it is bad, they wear a mask or exercise indoors.",
+    "3 *In my opinion*, this is a serious problem. *For example*, last spring I had to cancel my morning run for almost two weeks. I believe we need cleaner energy so that everyone can enjoy parks safely.",
+  ],
+  'c2-a1': [
+    "0 Well, my country has four very different seasons, and each one has its own character.",
+    "1 *First of all*, spring is warm, and flowers bloom everywhere. Summer is hot and humid with a lot of rain. *On top of that*, fall is cool and dry, and the leaves turn red and yellow. Winter is really cold, and it sometimes snows.",
+    "2 *As for me*, I like fall best because the weather is perfect for walking and hiking.",
+    "3 *That's why* I try to spend as much time outside as possible in October.",
+  ],
+  'c2-a2': [
+    "0 It happened two summers ago. My friends and I were planning to go camping by the sea.",
+    "1 We had prepared everything, including the tent and food, and we were ready to leave in the morning.",
+    "2 *But then*, a big typhoon came. It was raining heavily, and the wind was really strong, so driving was too dangerous.",
+    "3 *In the end*, we canceled the trip. Instead, we got together at my place, cooked the camping food, and watched movies all night.",
+    "4 *Looking back*, it was actually a fun night. *I learned that* a change of plans is not always a bad thing.",
+  ],
+  'c2-rp11': [
+    "0 Hi, it's me. I heard you want to go to the park this weekend. That sounds great, so I'm calling to make a plan.",
+    "1 First, which day is better for you, Saturday or Sunday? And what time do you want to meet? Also, *I was wondering if* we should bring some food for a picnic. Oh, and do you want to ride bikes or just take a walk?",
+    "2 Okay, great. *Let me know what you think*, and I'll see you this weekend.",
+  ],
+  'c2-rp12': [
+    "0 Hi, it's me. I'm calling because *there's a problem with* our plan today.",
+    "1 *I'm really sorry, but* I can't make it to the park. My boss just called, and I have to finish an urgent report by tonight. I feel terrible about canceling at the last minute.",
+    "2 So, *how about* meeting tomorrow at the same time? *If that's not possible*, we could go next Saturday instead. *Or maybe* we could have dinner near your place tonight after I finish my work.",
+    "3 *Which option works best for you*? Again, I'm so sorry about this.",
+  ],
+  'c2-rp13': [
+    "0 Yes, I have. It was last winter, and I had planned to have dinner with an old friend from college.",
+    "1 We hadn't seen each other for two years, so I was really looking forward to it.",
+    "2 *But then*, on that day, I caught a bad cold and had a high fever. I couldn't even get out of bed.",
+    "3 I called my friend and explained the situation. *Luckily*, she understood, and we moved the dinner to the next week.",
+    "4 *In the end*, we had a great time. *I learned that* being honest and suggesting a new date right away is the best way.",
+  ],
+  'c2-b1': [
+    "0 About two years ago, I decided to change my eating habits. *At that time*, I was eating fast food almost every day.",
+    "1 During a health check, my doctor said my weight was a little high, so I decided to cook at home.",
+    "2 It was really hard at first. I was always hungry, and I missed fried chicken so much.",
+    "3 So I made a simple rule. I ate healthy food on weekdays and enjoyed anything I wanted on weekends. *Before I knew it*, I had lost five kilograms.",
+    "4 *Looking back*, small rules worked better than a big plan. *It was worth it* because I feel much lighter now.",
+  ],
+  'c2-b2': [
+    "0 In the past, people in my country *used to* think that eating a lot of rice and meat was enough to stay healthy. Not many people exercised regularly.",
+    "1 *These days*, *more and more people* go to the gym, count calories, and take vitamins. Even my parents use a health app on their phones.",
+    "2 I think this changed *mainly because* people get a lot of health information from the Internet and TV.",
+    "3 *Personally*, I think it is a good change. But *on the other hand*, some people worry too much about their bodies, so balance is important.",
+  ],
+};

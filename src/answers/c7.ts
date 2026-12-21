@@ -1,0 +1,85 @@
+// 사이클 7: 축구와 자전거 · 우리나라 지형·야외 활동 · 자전거 대여 · 가구·가전
+export const c7: Record<string, string[]> = {
+  'c7-mon1': [
+    "0 Well, I usually play soccer at a small field next to the river, about ten minutes from my home.",
+    "1 *First of all*, the field has green artificial grass, so it is safe even when it rains. *On top of that*, there are bright lights, so we can play at night after work. Next to the field, there is a bike path and a small store that sells drinks.",
+    "2 *What I like most is* that it is free and open to everyone.",
+    "3 *That's why* my friends and I meet there every Saturday morning.",
+  ],
+  'c7-mon2': [
+    "0 *I usually* ride my bike *once or twice a week*, mostly on Sunday mornings.",
+    "1 First, I check the tires and the brakes at home, and I put on my helmet. *After that*, I ride along the river for about an hour. On the way back, I stop at a convenience store and have a cold drink.",
+    "2 But I don't ride in winter because the roads can be icy and dangerous.",
+    "3 *I mean*, riding fast with the wind on my face feels amazing. *It really helps me* clear my head.",
+  ],
+  'c7-tue1': [
+    "0 I learned to ride a bike when I was seven years old. *At that time*, all my friends could already ride, and I felt left out.",
+    "1 So my father took me to a playground and held the back of my bike while I practiced.",
+    "2 I fell down again and again, and I hurt my knees. I wanted to give up and go home.",
+    "3 But my father kept saying I could do it. Then *I realized that* he had let go, and I was riding by myself.",
+    "4 *I still remember* how proud I felt. *Looking back*, it was my first lesson about not giving up.",
+  ],
+  'c7-tue2': [
+    "0 *I still remember* a soccer game from two years ago. It was the final match of a small company tournament.",
+    "1 We were losing by one goal, and there were only five minutes left.",
+    "2 *To make matters worse*, our best player had hurt his leg, so I had to take his position. *I had never* played as a striker before.",
+    "3 *But then*, the ball came to me right in front of the goal. I kicked it as hard as I could, and it went in. We won the game later in the penalty kicks.",
+    "4 *Looking back*, it was the most exciting moment of my life. My teammates still talk about that goal.",
+  ],
+  'c7-fri1': [
+    "0 Let me start with soccer. It is a team sport, so you need at least ten people and a field. You have to communicate and work together to win.",
+    "1 *On the other hand*, cycling is something you can do alone. You just need a bike and a safe road, and you can go whenever you want.",
+    "2 *The biggest difference is* that soccer is about teamwork, while cycling is about your own pace. But *both of them* are great for your heart and legs.",
+    "3 *Personally*, I prefer soccer because I love the feeling of winning together with my friends.",
+  ],
+  'c7-fri2': [
+    "0 *One issue people often talk about is* safety for people who ride bikes in the city.",
+    "1 *I think it's because* there are not enough bike paths, so riders have to share the road with cars or people who are walking.",
+    "2 *As a result*, there are more accidents, and many people are afraid to ride to work even though they want to.",
+    "3 *In my opinion*, the city should build more bike paths and make riders wear helmets. *For example*, my coworker was hit by a car door last year while he was riding. Good facilities would get *more and more people* to exercise.",
+  ],
+  'c7-a1': [
+    "0 Well, my country is a small land with the sea on three sides, and *I'd say* it has a lot of mountains.",
+    "1 *First of all*, about seventy percent of the land is mountains, so you can see hills from almost anywhere. *On top of that*, there are many rivers, and a big river runs through the capital city. The east coast has clean beaches, and the south coast has thousands of small islands.",
+    "2 *What I like most is* that I can reach a mountain or a beach in just a few hours.",
+    "3 *That's why* hiking is so popular here.",
+  ],
+  'c7-a2': [
+    "0 *I still remember* a hiking trip from three years ago. I went to a famous mountain with my coworkers in the fall.",
+    "1 The weather was clear in the morning, and we were enjoying the red and yellow leaves.",
+    "2 *But then*, near the top, thick fog came in, and we lost the path. We couldn't see anything, and it was getting dark.",
+    "3 *Luckily*, one of my coworkers had a map app that worked without a signal. We followed it slowly and got down safely after two hours.",
+    "4 *I was so relieved*. *Since then*, I always bring a light and check the weather before I hike.",
+  ],
+  'c7-rp11': [
+    "0 Hi, I'd like to rent a bike for the day, and I have a few questions.",
+    "1 First, *could you tell me* how much it costs for one day? Also, *I was wondering if* a helmet and a lock are included in the price. *I'd also like to know* what time I have to return the bike. And one more thing. What should I do if the bike breaks down while I'm riding?",
+    "2 Okay, I understand. *Thanks for your help*. I'll take the blue one over there.",
+  ],
+  'c7-rp12': [
+    "0 Hi, it's me. I'm calling because *there's a problem with* the bike I borrowed from you yesterday.",
+    "1 *I'm really sorry, but* the chain broke while I was riding along the river. I should have been more careful with it.",
+    "2 So, I'd like to take it to a repair shop today and pay for everything. *If that's not possible*, *how about* letting me buy you a new chain and fix it myself this weekend? *Or maybe* I could lend you my bike until yours is ready.",
+    "3 *Let me know what you think*. Again, I feel really bad about this.",
+  ],
+  'c7-rp13': [
+    "0 Yes, I have. A few years ago, I borrowed a camera from my friend for a trip.",
+    "1 It was an expensive camera, and she told me to be careful with it.",
+    "2 *But then*, on the last day of the trip, I dropped it on the street, and the lens cracked. *I was really embarrassed*, and I didn't know what to say.",
+    "3 I called her right away and told her the truth. Then I took the camera to a service center and paid for a new lens.",
+    "4 *In the end*, she forgave me because I was honest. *I learned that* you should take care of borrowed things even more than your own.",
+  ],
+  'c7-b1': [
+    "0 It happened last summer. It was one of the hottest weeks of the year.",
+    "1 I came home from work and opened the refrigerator to get some cold water.",
+    "2 *But then*, *I realized that* it was warm inside. The refrigerator had stopped working, and all my food was going bad.",
+    "3 I called the service center, but they said nobody could come for two days. So *I had no choice but to* throw away most of the food and keep the rest in a box full of ice.",
+    "4 *In the end*, the engineer fixed it quickly. *Since then*, I check that the door is closed properly every night.",
+  ],
+  'c7-b2': [
+    "0 When I was a child, we *used to* have a big, heavy TV and a small refrigerator. We also had a large wooden wardrobe that my parents had bought when they got married.",
+    "1 *These days*, my home looks very different. I have a thin TV on the wall, a robot vacuum, and an air fryer. My furniture is simple and light, so it is easy to move.",
+    "2 *The biggest difference is* that everything is smarter and smaller now. I can even control my air conditioner with my phone.",
+    "3 *Personally*, I like how convenient it is, but I miss the warm feeling of my parents' old furniture.",
+  ],
+};

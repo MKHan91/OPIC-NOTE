@@ -1,0 +1,211 @@
+// 모든 문항에 추천 답변이 있는지, 뼈대 단계와 표현 표기가 맞는지,
+// 그리고 회차별 변형 문장에 눈에 띄는 오류가 없는지 검사합니다.
+// `node .tmp/validate.mjs --review`로 실행하면 대체 표현이 들어간 문장 표본을 출력합니다.
+import { plan, FRAMES, START } from '../src/curriculum';
+import { ANSWERS, EXPR, segments, meaning, plainAnswer, sentencesOf } from '../src/answers';
+import { ALTS, Q_RULES, varyQuestion } from '../src/answers/variants';
+import { wc, addDays } from '../src/util';
+import { NOTES, thinkOf, APPROACH, spot } from '../src/answers/think';
+import { ASK_AT } from '../src/answers/askmap';
+import { linesFor, sentenceOf, hintsFor, LINKERS, FILLERS, pairIdx, linksUsed, HANGUL } from '../src/answers/expand';
+import { splitSentences, marksIn } from '../src/answers/core';
+import { SHORT, leadOf } from '../src/answers/short';
+import { JOINS, GROW, growLines, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
+
+const seen = new Map<string, any>();
+const add = (k: string) => plan(k).qs.forEach((q: any) => seen.set(q.qk, q));
+for (let i = 0; i < 56; i++) add(addDays(START, i));
+['2026-12-18', '2026-12-19', '2026-12-20'].forEach(add);
+
+const problems: string[] = [];
+let words = 0, min = 1e9, max = 0;
+seen.forEach((q, qk) => {
+  const segs = segments(qk);
+  if (!segs.length) { problems.push(`${qk}: 추천 답변 없음`); return; }
+  const steps = FRAMES[q.frame].steps.length;
+  let last = -1;
+  segs.forEach(s => {
+    if (s.step >= steps) problems.push(`${qk}: 단계 ${s.step}가 뼈대(${q.frame}) 범위를 벗어남`);
+    if (s.step < last) problems.push(`${qk}: 단계 순서가 뒤바뀜`);
+    last = s.step;
+    s.parts.filter(p => p.x).forEach(p => { if (!meaning(p.t)) problems.push(`${qk}: 사전에 없는 표현 "${p.t}"`); });
+  });
+  if ((ANSWERS[qk].join(' ').match(/\*/g) || []).length % 2) problems.push(`${qk}: 별표 짝이 맞지 않음`);
+  const n = wc(plainAnswer(qk)); words += n; min = Math.min(min, n); max = Math.max(max, n);
+});
+Object.keys(ANSWERS).forEach(k => { if (!seen.has(k)) problems.push(`${k}: 쓰이지 않는 답안`); });
+console.log(`문항 ${seen.size}개 · 추천 답변 ${Object.keys(ANSWERS).length}개 · 평균 ${Math.round(words / seen.size)}단어 (최소 ${min}, 최대 ${max})`);
+
+/* ---------- 변형 검사 ---------- */
+const dict = new Set(EXPR.map(e => e[0].toLowerCase()));
+Object.keys(ALTS).forEach(base => {
+  if (!dict.has(base)) problems.push(`대체 표현의 원래 표현이 사전에 없음: "${base}"`);
+  ALTS[base].forEach(a => { if (a.toLowerCase().replace(/,$/, '') === base) problems.push(`대체 표현이 원래 표현과 같음: "${a}"`); });
+});
+const owner: Record<string, string> = {};
+Object.keys(ALTS).forEach(base => ALTS[base].forEach(a => {
+  const k = a.toLowerCase().replace(/,$/, '');
+  if (dict.has(k)) problems.push(`대체 표현이 다른 기본 표현과 같음: "${a}"`);
+  if (owner[k] && owner[k] !== base) problems.push(`대체 표현이 두 표현에 겹침: "${a}" (${owner[k]}, ${base})`);
+  owner[k] = base;
+}));
+const bad = (sen: string): string => {
+  if (/^[a-z]/.test(sen)) return '소문자로 시작';
+  if (/ {2,}/.test(sen)) return '공백 두 칸';
+  if (/,\s*,|,\s*\.|\s,/.test(sen)) return '쉼표가 어긋남';
+  if (/(^|[\s"(])i(['\s])/.test(sen)) return '소문자 i';
+  if (/\*/.test(sen)) return '별표가 남음';
+  if (/\b(\w+) \1\b/i.test(sen) && !/\b(had had|that that)\b/i.test(sen)) return '같은 단어 반복';
+  return '';
+};
+const ROUNDS = [1, 2, 3, 4, 5];
+let changed = 0, total = 0;
+const samples: Record<string, Map<string, string>> = {};
+ROUNDS.forEach(r => Object.keys(ANSWERS).forEach(qk => {
+  sentencesOf(qk, r).forEach(sen => { const why = bad(sen); if (why) problems.push(`${qk} 회차 ${r}: ${why} → ${sen}`); });
+  segments(qk, r).forEach(s => s.parts.forEach((p, i) => {
+    if (!p.x) return;
+    total++; if (!p.alt) return; changed++;
+    const key = p.t.toLowerCase(), next = (s.parts[i + 1]?.t || '').trim().split(/\s+/)[0]?.toLowerCase() || '(끝)';
+    const sen = sentencesOf(qk, r).find(x => x.toLowerCase().includes(key.replace(/,$/, ''))) || s.plain;
+    (samples[key] ||= new Map()).set(next, sen);
+  }));
+}));
+const qSamples: string[] = [];
+ROUNDS.forEach(r => seen.forEach((q, qk) => {
+  const v = varyQuestion(q.text, r);
+  if (/ {2,}/.test(v) || !/[.?!]$/.test(v)) problems.push(`${qk} 질문 회차 ${r}: 형식 오류 → ${v}`);
+  (v.match(/[^.!?]+[.!?]+/g) || []).forEach(sen => { const t = sen.trim(); if (/^[a-z]/.test(t)) problems.push(`${qk} 질문 회차 ${r}: 소문자로 시작 → ${t}`); });
+}));
+// 규칙마다, 회차마다 실제로 바뀐 질문 문장을 서로 다른 뒷말이 나오게 최대 3개씩 모읍니다.
+Q_RULES.forEach(([from, to]) => to.forEach((alt, ai) => {
+  const got = new Set<string>();
+  seen.forEach(q => {
+    if (got.size >= 3 || !q.text.includes(from)) return;
+    const v = varyQuestion(q.text, ai + 1), sen = (v.match(/[^.!?]+[.!?]+/g) || []).map(x => x.trim()).find(x => x.includes(alt.trim()));
+    if (sen) { const key = sen.slice(sen.indexOf(alt.trim()) + alt.trim().length).trim().split(/\s+/)[0]; if (![...got].some(g => g.startsWith(key + '|'))) got.add(key + '|' + sen); }
+  });
+  got.forEach(g => qSamples.push(`[${from.trim()} → 회차 ${ai + 1}] ${g.split('|').slice(1).join('|')}`));
+}));
+console.log(`변형: 회차 ${ROUNDS.join(', ')}에서 핵심 표현 ${total}곳 중 ${changed}곳이 대체 표현으로 바뀜 · 대체 표현 ${Object.values(ALTS).reduce((t, a) => t + a.length, 0)}개`);
+/* ---------- 생각 과정(한글 메모) 검사 ---------- */
+let memoCount = 0;
+seen.forEach((q, qk) => {
+  const t = thinkOf(qk);
+  if (!t) { problems.push(`${qk}: 생각 과정 없음`); return; }
+  if (t.memos.length !== ANSWERS[qk].length) problems.push(`${qk}: 한글 메모 ${t.memos.length}개인데 답안은 ${ANSWERS[qk].length}줄`);
+  if (t.ask.some(a => !a.trim()) || t.memos.some(m => !m.trim())) problems.push(`${qk}: 빈 항목이 있음`);
+  if (!t.tip) problems.push(`${qk}: 바꾸기 포인트 없음`);
+  else [0, 1, 2, 3, 4, 5].forEach(r => { if (!plainAnswer(qk, r).includes(t.tip!.en)) problems.push(`${qk}: 바꾸기 포인트의 영어가 회차 ${r} 답안에 없음 → ${t.tip!.en}`); });
+  const en = (t.memos.join(' ') + ' ' + t.ask.join(' ')).replace(/TV|SNS|CD/g, '').match(/[A-Za-z]{2,}/g);
+  if (en) problems.push(`${qk}: 한글 메모에 영어가 섞임 → ${en.join(', ')}`);
+  const A = APPROACH[q.frame];
+  if (!A || A.asks.length !== FRAMES[q.frame].steps.length) problems.push(`유형 ${q.frame}: 생각 질문 수가 뼈대 칸 수와 다름`);
+  memoCount += t.memos.length;
+  const at = ASK_AT[qk];
+  if (!at) problems.push(`${qk}: 묻는 것과 답한 줄의 짝이 없음`);
+  else {
+    if (at.length !== t.ask.length) problems.push(`${qk}: 묻는 것 ${t.ask.length}개인데 짝은 ${at.length}개`);
+    at.forEach((idx, i) => { if (!idx.length) problems.push(`${qk}: 묻는 것 ${i + 1}에 답한 줄이 없음`); idx.forEach(n => { if (!(n >= 0 && n < ANSWERS[qk].length)) problems.push(`${qk}: 줄 번호 ${n}가 범위를 벗어남`); }); });
+  }
+  if (!A || !A.first || !A.last) problems.push(`유형 ${q.frame}: 첫 문단, 마지막 문단 설명 없음`);
+});
+Object.keys(ASK_AT).forEach(k => { if (!seen.has(k)) problems.push(`${k}: 쓰이지 않는 짝`); });
+// 추천 답변에서 찾아낸 숫자·때·장소(dt)와 기분·평가(fe)
+const found: Record<string, Map<string, number>> = { dt: new Map(), fe: new Map() };
+let noDetail = 0;
+Object.keys(ANSWERS).forEach(qk => {
+  const t = thinkOf(qk); let dt = 0;
+  segments(qk).forEach(s => s.parts.forEach(p => { if (!p.x) spot(p.t, t && t.tip ? t.tip.en : '').forEach(tk => { if (tk.k === 'dt' || tk.k === 'fe') { found[tk.k].set(tk.t, (found[tk.k].get(tk.t) || 0) + 1); if (tk.k === 'dt') dt++; } }); }));
+  if (!dt) noDetail++;
+});
+console.log(`적용 표시: 숫자·때·장소 ${[...found.dt.values()].reduce((a, b) => a + b, 0)}곳 · 기분·평가 ${[...found.fe.values()].reduce((a, b) => a + b, 0)}곳 · 디테일 표시가 하나도 없는 답변 ${noDetail}개`);
+if (process.argv.includes('--spots')) { console.log('\n[dt] ' + [...found.dt.keys()].sort().join(' | ')); console.log('\n[fe] ' + [...found.fe.keys()].sort().join(' | ')); }
+Object.keys(NOTES).forEach(k => { if (!seen.has(k)) problems.push(`${k}: 쓰이지 않는 생각 과정`); });
+console.log(`생각 과정: 질문 ${Object.keys(NOTES).length}개 · 한글 메모 ${memoCount}개 · 바꾸기 포인트 ${Object.keys(NOTES).filter(k => thinkOf(k)?.tip).length}개`);
+// 길게 말하기: 문장 틀(유형마다 4개의 문장, 예로 채우면 완성), 하루 두 개씩 닷새에 열 개, 이어 주는 말 예문은 스스로 맞아야 합니다.
+let exBlanks = 0;
+Object.keys(FRAMES).forEach(f => {
+  const L = linesFor(f);
+  if (L.length !== 4) problems.push(`${f}: 4개의 문장 틀이 ${L.length}개`);
+  L.forEach((ln, i) => {
+    exBlanks += ln.blanks.length;
+    if (!ln.blanks.length || ln.blanks.length > 2) problems.push(`${f} ${i + 1}번 문장: 빈칸 ${ln.blanks.length}개`);
+    if (typeof ln.parts[0] !== 'string') problems.push(`${f} ${i + 1}번 문장이 빈칸으로 시작함`);
+    const full = sentenceOf(ln, ln.blanks.map(b => b.ex));
+    if (!full || HANGUL.test(full) || !/[.?!]$/.test(full)) problems.push(`${f} ${i + 1}번 문장 예가 완성되지 않음: ${full}`);
+    if (sentenceOf(ln, ln.blanks.map(() => '자동차'))) problems.push(`${f} ${i + 1}번: 한글 빈칸을 완성으로 봄`);
+  });
+});
+const cover = new Set<number>(); for (let d = 0; d < 5; d++) pairIdx(d).forEach(i => cover.add(i));
+if (LINKERS.length !== 10 || cover.size !== 10 || FILLERS.length !== 3) problems.push(`이어 주는 말 ${LINKERS.length}개, 닷새에 ${cover.size}개, 시간 버는 말 ${FILLERS.length}개`);
+LINKERS.forEach((L, i) => { if (!linksUsed(L.ex, [i])[0]) problems.push(`이어 주는 말 예문에서 '${L.en}'을 찾지 못함: ${L.ex}`); });
+const kwSamples: [string, string, string][] = [['2년 전 친구랑 액션 영화', 'when', 'about two years ago'], ['2년 전 친구랑 액션 영화', 'act', 'watched an action movie'], ['부산에 갔다', 'where', 'in Busan'], ['혼자 산에 감', 'where', 'in the mountains'], ['재미없는 영화', 'feelWas', 'pretty boring'], ['일주일에 두 번', 'freq', 'twice a week'], ['토요일로 바꾸고 싶어요', 'alt', 'move it to Saturday']];
+kwSamples.forEach(([kw, k, want]) => { const h = hintsFor(kw, k).map(x => x.en); if (h[0] !== want) problems.push(`힌트 '${kw}' ${k}: ${h.join(' / ') || '없음'} (기대: ${want})`); });
+if (hintsFor('부산에 갔다', 'where').some(h => h.en === 'in the mountains')) problems.push('부산의 산을 산으로 읽음');
+console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 × 4개의 문장 · 빈칸 ${exBlanks}개 · 이어 주는 말 ${LINKERS.length}개 · 힌트 표본 ${kwSamples.length}개 확인`);
+// AL 답변 만드는 길: 문단마다 짧게 한 문장(③), 문단 첫머리의 잇는 말(⑤), 살 붙이기 문장 틀(④)과 잇는 말 선택지(⑤)
+{
+  const frameOfQk: Record<string, string> = {};
+  ['2026-12-18', '2026-12-19', '2026-12-20'].forEach(k => plan(k).qs.forEach((q: any) => { frameOfQk[q.qk] = q.frame; }));
+  for (let d = 0; d < 56; d++) plan(addDays(START, d)).qs.forEach((q: any) => { frameOfQk[q.qk] = q.frame; });
+  let nShort = 0, wShort = 0, maxShort = 0, jLink = 0, jSign = 0, grew = 0, wLong = 0;
+  Object.keys(ANSWERS).forEach(qk => {
+    const f = frameOfQk[qk]; if (!f) { problems.push(`만드는 길: ${qk}의 질문 유형을 찾지 못함`); return; }
+    for (let r = 0; r <= 3; r++) {
+      const per = segments(qk, r).flatMap(sg => splitSentences(sg.plain)), all = sentencesOf(qk, r);
+      if (per.join('|') !== all.join('|')) problems.push(`따라 말하기: ${qk} 변형 ${r}에서 문단별 문장 나누기가 따라 말하기와 다름`);
+    }
+    const segs = segments(qk), sh = SHORT[qk];
+    if (!sh) { problems.push(`짧게: ${qk}에 짧은 문장이 없음`); return; }
+    if (sh.length !== segs.length) problems.push(`짧게: ${qk} 문장 ${sh.length}개, 문단 ${segs.length}개`);
+    sh.forEach((t, i) => {
+      const n = wc(t); nShort++; wShort += n; maxShort = Math.max(maxShort, n);
+      if (n > 12) problems.push(`짧게: ${qk} ${i + 1}번이 ${n}단어`);
+      if (!/^[A-Z]/.test(t) || !/[.?!]$/.test(t) || /\s{2}/.test(t) || HANGUL.test(t)) problems.push(`짧게: ${qk} ${i + 1}번 모양: ${t}`);
+      if (leadOf(t).lead && !/^These days, /.test(t)) problems.push(`짧게: ${qk} ${i + 1}번이 잇는 말로 시작: ${t}`);
+    });
+    segs.forEach((sg, i) => {
+      const j = jointOf(f, sg.step, sg.plain);
+      if (j.len && sg.plain.slice(0, j.len) !== j.text) problems.push(`잇는 말: ${qk} ${i + 1}번 문단 첫머리와 다름`);
+      if (j.kind === 'link') jLink++; else if (j.kind === 'sign') jSign++;
+      if (!j.why) problems.push(`잇는 말: ${qk} ${i + 1}번 설명 없음`);
+      if (sh[i]) { wLong += wc(sg.plain) - wc(sh[i]); if (addsOf(sh[i], sg.plain.slice(j.len)).length) grew++; }
+    });
+    // 표시가 겹치지 않아야 합니다.
+    splitSentences(plainAnswer(qk)).forEach(t => { const m = marksIn(t, [0, 1]); m.forEach((a, i) => { if (i && a.a < m[i - 1].b) problems.push(`이어 주는 말 표시 겹침: ${qk}`); if (a.b <= a.a) problems.push(`빈 표시: ${qk}`); }); });
+  });
+  for (const f of Object.keys(SHORT)) if (!ANSWERS[f]) problems.push(`짧게: 추천 답변에 없는 ${f}`);
+  let tpl = 0;
+  Object.keys(FRAMES).forEach(f => {
+    const n = FRAMES[f].steps.length;
+    if ((JOINS[f] || []).length !== n) problems.push(`잇는 말 선택지: ${f} 칸 수가 다름`);
+    if ((GROW[f] || []).length !== n) problems.push(`살 붙이기: ${f} 칸 수가 다름`);
+    for (let i = 0; i < n; i++) {
+      const L = growLines(f, i); if (!L.length && !(f === 'rp11' && i === 2)) problems.push(`살 붙이기: ${f} ${i + 1}번 칸에 문장 틀 없음`);
+      L.forEach(l => { tpl++; const t = sentenceOf(l, l.blanks.map(b => b.ex)); if (!t || !/[.?!]$/.test(t) || typeof l.parts[0] !== 'string' || !l.blanks.length) problems.push(`살 붙이기: ${f} ${i + 1}번 '${l.cat}' 틀 이상`); });
+      ((JOINS[f] || [])[i] || []).forEach(o => { if (o && (/\s$/.test(o) || /^[a-z]/.test(o))) problems.push(`잇는 말 선택지 모양: ${f} '${o}'`); });
+    }
+  });
+  const joinCases: [string, number, string, string][] = [
+    ['exp', 1, 'I decided to see a movie.', 'So I decided to see a movie.'],
+    ['exp', 2, 'The screen went black.', 'But then, the screen went black.'],
+    ['compare', 1, 'These days, I book seats online.', 'These days, I book seats online.'],
+    ['compare', 2, 'Technology has developed fast.', "I think that's mainly because technology has developed fast."],
+    ['rp12', 1, "I'm sorry, but I can't go.", "I'm sorry, but I can't go."],
+    ['intro', 0, "Hi, I'm Minsu.", "Hi, I'm Minsu."],
+    ['exp', 4, 'Jeju is still my favorite place.', 'Looking back, Jeju is still my favorite place.'],
+  ];
+  joinCases.forEach(([f, i, t, want]) => { const got = joinText(defaultJoin(f, i, t), t); if (got !== want) problems.push(`잇기 표본: ${got} (기대: ${want})`); });
+  const lt = marksIn('We bought popcorn, and then we found our seats, so it was fun.', [0, 1]).filter(m => m.k === 'lt').length;
+  if (lt !== 2) problems.push(`오늘의 이어 주는 말 표시: ${lt}개(기대 2개)`);
+  console.log(`만드는 길: 짧게 ${nShort}문장(평균 ${(wShort / Math.max(1, nShort)).toFixed(1)}단어, 최대 ${maxShort}) · 길게 문단마다 평균 +${(wLong / Math.max(1, nShort)).toFixed(1)}단어, 붙인 살을 찾은 문단 ${grew}개 · 잇는 말 ${jLink}곳, 뼈대 시작 말 ${jSign}곳 · 살 붙이기 틀 ${tpl}개 · 잇기 표본 ${joinCases.length}개 확인`);
+}
+if (process.argv.includes('--review')) {
+  console.log('\n===== 대체 표현이 들어간 문장 표본(뒤따르는 말이 다른 경우별) =====');
+  Object.keys(samples).sort().forEach(k => { let n = 0; samples[k].forEach(sen => { if (n++ < 4) console.log(`· [${k}] ${sen}`); }); });
+  console.log('\n===== 바뀐 질문 문장 표본 =====');
+  qSamples.forEach(s => console.log('· ' + s));
+}
+if (problems.length) { console.log('\n문제 ' + problems.length + '건\n' + problems.slice(0, 60).join('\n')); process.exit(1); }
+console.log('검증 통과');

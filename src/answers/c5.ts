@@ -1,0 +1,85 @@
+// 사이클 5: 헬스와 수영 · 재활용 · 헬스장 등록 · 집안일
+export const c5: Record<string, string[]> = {
+  'c5-mon1': [
+    "0 Well, I go to a gym that is just a five-minute walk from my office.",
+    "1 *First of all*, it is on the second floor of a big building, and it is really clean and bright. It has about twenty running machines by the windows and a large area for weight training. *On top of that*, there is a small swimming pool and a sauna in the basement.",
+    "2 *What I like most is* that it is open until midnight, so I can go even when I finish work late.",
+    "3 *That's why* I have been a member there for two years.",
+  ],
+  'c5-mon2': [
+    "0 *I usually* work out three times a week, on Monday, Wednesday, and Friday evenings.",
+    "1 First, I warm up on the running machine for ten minutes. *After that*, I lift weights for about forty minutes, and I focus on a different part of my body each day. I always finish with some stretching and a hot shower.",
+    "2 On Sundays, I go swimming instead because it is easier on my knees.",
+    "3 *To be honest*, I feel lazy before I go, but I feel great afterward. *It really helps me* sleep well.",
+  ],
+  'c5-tue1': [
+    "0 I learned to swim when I was about ten years old. *At that time*, I was really afraid of water.",
+    "1 My mother signed me up for a class at a local pool because she wanted me to be safe in the water.",
+    "2 On the first day, I couldn't even put my face in the water, and I cried in front of the other kids.",
+    "3 *Luckily*, my teacher was very patient. She held my hands and taught me step by step. After three months, I could swim across the pool by myself.",
+    "4 *Looking back*, that class changed me. *I learned that* I can do scary things if I take small steps.",
+  ],
+  'c5-tue2': [
+    "0 It happened about a year ago. I was lifting weights at the gym after work.",
+    "1 I was feeling strong that day, so I decided to lift much more than usual.",
+    "2 *But then*, I felt a sharp pain in my lower back. I couldn't stand up straight, and *I was really embarrassed* because people were looking at me.",
+    "3 A trainer came over and helped me lie down. He told me to rest and see a doctor, so I went to a clinic the next day and got treatment for two weeks.",
+    "4 *Since then*, I always warm up and add weight slowly. *I realized that* safety is more important than pride.",
+  ],
+  'c5-fri1': [
+    "0 When I first started exercising, I *used to* run on the machine for an hour without any plan. I thought more sweat meant better results.",
+    "1 *These days*, I follow a clear program. I do weight training for forty minutes and short runs for ten minutes, and I record everything on an app.",
+    "2 My routine changed *mainly because* I took a few lessons from a trainer. He taught me that the right form matters more than time.",
+    "3 *Personally*, I prefer the way I exercise now. *Compared to* before, I spend less time at the gym, but I see better results.",
+  ],
+  'c5-fri2': [
+    "0 *One issue people often talk about is* that *more and more people* spend a lot of money on fitness, like personal training and expensive gym clothes.",
+    "1 *I think it's because* people see perfect bodies on social media and want to look the same.",
+    "2 *As a result*, some people push themselves too hard and get hurt, and others give up after a month and waste their money.",
+    "3 *In my opinion*, exercise should be about health, not looks. *For example*, my friend paid for a full year at a gym and went only five times. I think starting with simple things like walking is much better.",
+  ],
+  'c5-a1': [
+    "0 Well, recycling is taken very seriously in my country, and *I'd say* almost everyone does it.",
+    "1 *First of all*, we separate our trash into paper, plastic, glass, and cans. In my apartment building, there is a recycling area with a different box for each type. *On top of that*, we put food waste in special bags.",
+    "2 *As for me*, I take out my recycling every Sunday evening. *I make sure to* wash the bottles and take off the labels first.",
+    "3 It takes some time, but I think it is worth the effort.",
+  ],
+  'c5-a2': [
+    "0 It happened when I moved into my current apartment two years ago. I didn't know the recycling rules of the building.",
+    "1 One night, I put all my boxes and plastic bottles in one big bag and left it outside.",
+    "2 *But then*, the next morning, the security guard knocked on my door. He said I had to separate everything and take it out only on certain days. *I was really embarrassed*.",
+    "3 So I apologized and sorted everything again in front of him. He kindly showed me where each item should go.",
+    "4 *Since then*, I have followed the rules carefully. *Looking back*, it was a good lesson for a new neighbor.",
+  ],
+  'c5-rp11': [
+    "0 Hi, *I'm calling to ask about* your gym. I just moved to this neighborhood, and I'm thinking of joining.",
+    "1 First, *could you tell me* how much a three-month membership costs? *I'd also like to know* what time you open and close on weekdays. *I was wondering if* you have a swimming pool or yoga classes. And can I visit and look around before I sign up?",
+    "2 Okay, great. *Thanks for your help*. I'll stop by tomorrow evening.",
+  ],
+  'c5-rp12': [
+    "0 Hi, I need to talk to the manager because *there's a problem with* my membership. I signed up for the three-month plan last week, but I was charged for a full year.",
+    "1 *I'm really sorry, but* this is a big difference, and I didn't agree to pay that much.",
+    "2 So, could you cancel the payment and charge me the right amount? *If that's not possible*, *how about* refunding the difference to my card? *Or maybe* you could add some free personal training if I keep the one-year plan.",
+    "3 *Which option works best for you*? I'd like to solve this today.",
+  ],
+  'c5-rp13': [
+    "0 Yes, I have. About a year ago, I was paying for an Internet service at home.",
+    "1 I had chosen the fastest plan because I often work from home.",
+    "2 *But then*, the connection kept stopping every evening. I couldn't join my video meetings, and it was really stressful.",
+    "3 I called the company three times. *In the end*, they sent an engineer, and he replaced an old cable outside my building. They also gave me one month free.",
+    "4 *I was so relieved*. *I learned that* you should keep calling politely until the problem is solved.",
+  ],
+  'c5-b1': [
+    "0 It happened last month. My parents were coming to visit, so I was cleaning my apartment in a hurry.",
+    "1 I put my clothes in the washing machine and started vacuuming the living room.",
+    "2 *But then*, *I realized that* I had put a red shirt in with my white shirts. *By the time* I opened the machine, all my white shirts had turned pink.",
+    "3 I searched online and washed them again with a special cleaner. *Luckily*, most of the color came out.",
+    "4 My parents laughed a lot when I told them. *Since then*, I always separate my laundry by color.",
+  ],
+  'c5-b2': [
+    "0 When I was a child, I *used to* do only simple chores. I set the table and cleaned my own room, and my mother did everything else.",
+    "1 *These days*, I live alone, so I do everything myself. I cook, do the laundry, clean the bathroom, and take out the trash.",
+    "2 *The biggest difference is* that now I have machines to help me. I have a robot vacuum and a dishwasher, so housework takes much less time.",
+    "3 *Personally*, I understand my mother much better now. I didn't know how much work she did every day.",
+  ],
+};

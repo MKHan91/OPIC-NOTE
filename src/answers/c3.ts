@@ -1,0 +1,85 @@
+// 사이클 3: 국내 여행 · 음식·외식 · 호텔 예약 · 교통수단
+export const c3: Record<string, string[]> = {
+  'c3-mon1': [
+    "0 Well, *when it comes to* trips in my country, *I'd say* my favorite place is Jeju Island.",
+    "1 *First of all*, it has beautiful beaches with clear blue water. *On top of that*, there is a huge mountain in the middle of the island, so you can enjoy both the sea and hiking.",
+    "2 *What I like most is* the relaxed mood. *Whenever* I drive along the coast with the windows open, I feel all my stress disappear.",
+    "3 *That's why* I try to visit Jeju at least once a year.",
+  ],
+  'c3-mon2': [
+    "0 *I usually* start preparing about two weeks before a trip.",
+    "1 First, I book my transportation and a place to stay online. *After that*, I search for good restaurants and make a simple plan for each day. The night before I leave, I pack my bag and charge my phone and camera.",
+    "2 But *depending on* the trip, I don't plan everything. For a short weekend trip, I just book a room and decide the rest when I get there.",
+    "3 *To be honest*, I enjoy planning as much as the trip itself. *It really helps me* feel excited.",
+  ],
+  'c3-tue1': [
+    "0 *I still remember* my trip to Busan three years ago. I went there with two close friends during our summer vacation.",
+    "1 We took an early train, and *as soon as* we arrived, we went straight to the beach.",
+    "2 *But then*, it started to rain heavily in the afternoon, and we couldn't swim at all. We were really disappointed.",
+    "3 So we changed our plan and went to a famous fish market instead. We ate fresh seafood and talked for hours.",
+    "4 *Looking back*, that rainy day was the best part of the trip. *I realized that* good company matters more than good weather.",
+  ],
+  'c3-tue2': [
+    "0 It happened last fall. I was traveling to a small town in the mountains by bus.",
+    "1 I had booked a guesthouse online, and I arrived there late at night.",
+    "2 *But then*, *something unexpected happened*. The owner said there was no room for me because of a mistake in the booking system. *To make matters worse*, the last bus had already left.",
+    "3 *Luckily*, the owner felt sorry and called another guesthouse nearby. He even drove me there himself.",
+    "4 *I was so relieved*. *Since then*, I always call to check my reservation before I leave home.",
+  ],
+  'c3-fri1': [
+    "0 When I was young, my family *used to* travel by car with a big paper map. We often got lost, and we had to ask people for directions.",
+    "1 *These days*, traveling is much easier. I use a map app on my phone, book everything online, and read reviews before I choose a restaurant. There are also fast trains, so I can cross the country in a few hours.",
+    "2 I think travel has changed *mainly because* of smartphones and faster transportation.",
+    "3 *Personally*, I love the convenience. But *to be honest*, getting lost with my family was fun too.",
+  ],
+  'c3-fri2': [
+    "0 *One issue people often talk about is* that famous tourist spots are too crowded and expensive.",
+    "1 *I think it's because* everyone visits the same places they see on social media, especially during holidays.",
+    "2 *As a result*, hotel prices go up, and you have to wait in line for hours at popular restaurants. Some local people also complain about noise and trash.",
+    "3 *In my opinion*, we should travel at different times and visit less famous places. *For example*, I went to a quiet village last spring instead of a famous city, and I enjoyed it much more.",
+  ],
+  'c3-a1': [
+    "0 Well, there is a small Korean restaurant near my office, and I go there *once or twice a week*.",
+    "1 *First of all*, it is famous for its spicy pork and tofu stew. The place is not fancy, but it is clean and cozy with about ten tables. *On top of that*, the owner is really friendly and always gives us extra side dishes.",
+    "2 *What I like most is* the taste. It reminds me of my mother's cooking.",
+    "3 *That's why* my coworkers and I keep going back.",
+  ],
+  'c3-a2': [
+    "0 *I still remember* my mother's birthday dinner last year. I had booked a table at a nice Italian restaurant.",
+    "1 My whole family was there, and we ordered pasta, steak, and a small cake.",
+    "2 *But then*, the waiter brought the wrong dishes, and we had to wait another thirty minutes. *I was really embarrassed* because it was a special day.",
+    "3 *Luckily*, the manager came over and apologized. He gave us free dessert and a bottle of wine.",
+    "4 *In the end*, my mother laughed and said it was her most memorable birthday. *Looking back*, the mistake made the dinner special.",
+  ],
+  'c3-rp11': [
+    "0 Hi, *I'm calling to ask about* your rooms. I'm planning to visit your city next month with my family.",
+    "1 First, *could you tell me* if you have a room for three people on the second weekend of next month? *I'd also like to know* how much it costs per night. *I was wondering if* breakfast is included in the price. And one more thing. Do you have a swimming pool or a gym?",
+    "2 Okay, that sounds good. *Thanks for your help*. I'll talk to my family and call you back soon.",
+  ],
+  'c3-rp12': [
+    "0 Excuse me, *there's a problem with* my reservation. I booked a room for two nights under my name, but you said you can't find it.",
+    "1 *I'm really sorry, but* I have the confirmation email right here. I traveled five hours to get here, so I really need a place to stay tonight.",
+    "2 So, could you check your system again with this booking number? *If that's not possible*, *how about* giving me any other room that is available? *Or maybe* you could help me find another hotel nearby.",
+    "3 *Which option works best for you*? I'd really appreciate your help.",
+  ],
+  'c3-rp13': [
+    "0 Yes, I have. Two years ago, I stayed at a small hotel near the beach with my family.",
+    "1 We had booked a room with an ocean view, and we were all very excited.",
+    "2 *But then*, when we entered the room, the air conditioner was not working. It was the middle of summer, so the room was really hot.",
+    "3 I called the front desk right away. *Luckily*, they moved us to a bigger room on a higher floor for free.",
+    "4 *In the end*, we got a better view. *I learned that* it is important to speak up politely when there is a problem.",
+  ],
+  'c3-b1': [
+    "0 It happened about a year ago. I was going to an important meeting in another city by subway.",
+    "1 I left home early, and I was reading the news on my phone on the train.",
+    "2 *But then*, *I realized that* I had taken the train going the opposite way. *By the time* I noticed, I was already six stations away.",
+    "3 I got off quickly and took a taxi. I also called my boss and explained the situation. *Luckily*, I arrived just five minutes late.",
+    "4 *I was so relieved*. *Since then*, I always check the direction twice before I get on.",
+  ],
+  'c3-b2': [
+    "0 In the past, people in my city *used to* pay with cash or paper tickets on the bus. The buses were old, and nobody knew when the next one would come.",
+    "1 *These days*, we just tap a card or a phone. There are screens at every stop that show when the next bus arrives, and the subway now goes almost everywhere.",
+    "2 *The biggest difference is* that we don't waste time waiting anymore. I think it changed *mainly because* of new technology.",
+    "3 *Personally*, I think it is one of the best things about my city.",
+  ],
+};

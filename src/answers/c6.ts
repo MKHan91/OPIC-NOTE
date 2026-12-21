@@ -1,0 +1,85 @@
+// 사이클 6: 해외 여행 · 명절·휴일 · 여행사와 항공편 · 은행
+export const c6: Record<string, string[]> = {
+  'c6-mon1': [
+    "0 Well, *when it comes to* trips abroad, *I'd say* my favorite city is Osaka in Japan.",
+    "1 *First of all*, it is famous for its street food, and you can find something delicious on every corner. *On top of that*, the city is clean and safe, and the subway is easy to use even for visitors.",
+    "2 *What I like most is* the friendly mood. People there are kind, and they try to help you even if they don't speak your language.",
+    "3 *That's why* I have been there three times already.",
+  ],
+  'c6-mon2': [
+    "0 *Whenever* I travel overseas, *I usually* spend most of my time walking around the city.",
+    "1 First, I visit a local market in the morning and try the food there. *After that*, I go to one or two famous places like a museum or a temple. In the evening, I find a small restaurant that local people like.",
+    "2 But I never make a tight plan. *Depending on* my mood, I sometimes just sit in a cafe and watch people.",
+    "3 *To be honest*, eating local food is my favorite part. *It really helps me* understand the culture.",
+  ],
+  'c6-tue1': [
+    "0 My first trip abroad was to Thailand about eight years ago. I went there with two friends right after we graduated.",
+    "1 *I had never* been on a plane before, so I was really nervous and excited.",
+    "2 *As soon as* we arrived, we got lost because we couldn't read the signs. We walked around with our heavy bags for an hour.",
+    "3 *Luckily*, a kind student helped us and showed us the way to our hotel. After that, we visited temples, swam in the sea, and ate amazing food.",
+    "4 *Looking back*, that trip opened my eyes to the world. *Since then*, I have tried to travel abroad once a year.",
+  ],
+  'c6-tue2': [
+    "0 It happened three years ago when I was traveling in Italy alone.",
+    "1 I was taking pictures in a crowded square, and I was having a great time.",
+    "2 *But then*, *I realized that* my wallet was gone. All my cash and my credit card were inside. *I had never* felt so scared in a foreign country.",
+    "3 I went to the nearest police station and made a report. I also called my bank to stop the card. *Luckily*, I had kept some money in my hotel room.",
+    "4 *In the end*, I finished my trip safely. *I learned that* you should never keep everything in one place.",
+  ],
+  'c6-fri1': [
+    "0 Ten years ago, people *used to* depend on travel agencies and guidebooks. They joined group tours and followed a fixed schedule.",
+    "1 *These days*, most people plan their own trips. They book cheap flights and rooms on apps, and they use translation apps and online maps.",
+    "2 I think this changed *mainly because* smartphones made information easy to find.",
+    "3 *Personally*, I think it is a great change. *Compared to* group tours, I can go where I want and stay as long as I like. But I have to solve problems by myself when something goes wrong.",
+  ],
+  'c6-fri2': [
+    "0 *One issue people often talk about is* the rising cost of traveling abroad. Flights and hotels are much more expensive than before.",
+    "1 *I think it's because* prices have gone up everywhere, and the exchange rate is not good for us these days.",
+    "2 *As a result*, people take shorter trips or choose countries nearby. Some of my friends have stopped traveling abroad.",
+    "3 *In my opinion*, safety is also a big concern. *For example*, my friend had her phone stolen in Europe last year, and it ruined her trip. So I always buy travel insurance now, even if it costs extra.",
+  ],
+  'c6-a1': [
+    "0 Well, one of the biggest holidays in my country is the harvest holiday in the fall.",
+    "1 *First of all*, most people travel to their hometowns to see their families, so the roads are full of cars. In the morning, families hold a ceremony to thank their ancestors. *On top of that*, we eat special food like rice cakes and many kinds of pancakes.",
+    "2 *What I like most is* that the whole family sits together and talks for hours.",
+    "3 It is tiring to travel, but *I'd say* it is the warmest time of the year.",
+  ],
+  'c6-a2': [
+    "0 *I still remember* one New Year's holiday when I was about nine years old. We were at my grandparents' house in the countryside.",
+    "1 All my cousins were there, and we were playing traditional games in the yard.",
+    "2 *But then*, it started to snow heavily, and the roads were closed. We couldn't go home for two more days.",
+    "3 The adults were worried, but we kids were so happy. We made a huge snowman and ate sweet potatoes by the fire every night.",
+    "4 *Looking back*, it was the best holiday of my childhood. My grandmother passed away a few years later, so that memory is very special to me.",
+  ],
+  'c6-rp11': [
+    "0 Hi, *I'm calling to ask about* your travel packages. I'm planning a trip overseas for my summer vacation.",
+    "1 First, *could you tell me* what packages you have for five days in Southeast Asia? *I'd also like to know* what is included in the price, such as flights and meals. *I was wondering if* there is any free time during the tour. And how many people are usually in one group?",
+    "2 Okay, that sounds interesting. *Thanks for your help*. Could you send me the details by email?",
+  ],
+  'c6-rp12': [
+    "0 Excuse me, I just heard that my flight has been canceled. I was supposed to leave at ten this morning.",
+    "1 *I'm really sorry, but* I have a hotel booking and a tour tomorrow morning, so I really need to leave today.",
+    "2 So, could you put me on the next flight today? *If that's not possible*, *how about* booking me on another airline? *Or maybe* I could fly to a nearby city and take a train from there.",
+    "3 *Which option works best for you*? I'd also like to know if you can pay for my meals while I wait.",
+  ],
+  'c6-rp13': [
+    "0 Yes, I have. Two years ago, I was flying to Vietnam with my family for a vacation.",
+    "1 We had arrived at the airport three hours early, and everything was going well.",
+    "2 *But then*, the airline said our flight was delayed for six hours because of bad weather. My parents were tired, and my nephew kept crying.",
+    "3 So I found a quiet lounge, and we had a meal and took a nap there. The airline also gave us meal coupons.",
+    "4 *In the end*, we arrived at midnight, but the vacation was still great. *I learned that* staying calm helps everyone.",
+  ],
+  'c6-b1': [
+    "0 It happened about a year ago. I was trying to send money to my landlord through my banking app.",
+    "1 It was the last day to pay my rent, so I was in a hurry.",
+    "2 *But then*, the app showed an error message and locked my account. *It turned out* I had typed the wrong password too many times.",
+    "3 I called the bank, but they said I had to visit in person. So I ran to the nearest branch during my lunch break, showed my ID, and they unlocked it.",
+    "4 *I was so relieved* that I paid on time. *Since then*, I use my fingerprint to log in.",
+  ],
+  'c6-b2': [
+    "0 In the past, people *used to* visit the bank for everything. My parents waited in line for a long time just to send money or pay bills.",
+    "1 *These days*, I do almost everything on my phone. I can send money in ten seconds, and I haven't visited a bank in over a year.",
+    "2 *The biggest difference is* that banking is no longer about a place. *As a result*, many bank branches in my area have closed.",
+    "3 *Personally*, I love the convenience. But *on the other hand*, it is hard for older people like my grandparents, so I often help them.",
+  ],
+};

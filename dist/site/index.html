@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPIc AL 스피킹 노트</title>
+<meta name="claude:search" content="OPIc 영어 말하기 시험의 AL 등급을 목표로 매일 연습하는 개인용 학습 앱. 홈의 주간 학습 경로에서 오늘 레슨을 열면 진행 막대가 있는 전체 화면에서 배우기, 연습, 실전 순서로 질문 듣기, AL 추천 답변 따라 말하기, 큰 마이크로 답하기, 자가 점검을 한 단계씩 넘긴다. 연속 학습일, 표현 복습 카드, 기록, 분석, 모의고사 탭이 있다. 남색 잉크와 세리프 영어 지문. 스피킹 코치, 오픽 연습 노트.">
+<meta name="theme-color" content="#2447D6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="soundslot" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><i>OPIc</i>AL 노트</div>
+  <button type="button" class="ladder" id="ladder" data-act="levels"><span class="cell on"><small>현재</small><b>IM2</b></span><span class="cell"><small></small><b>IM3</b></span><span class="cell"><small></small><b>IH</b></span><span class="cell goal"><small>목표</small><b>AL</b></span></button>
+  <div class="streak" id="streak">연속 <b>0</b>일</div>
+</header>
+<div id="banner" role="status"></div>
+<main><div id="view" tabindex="-1"><p class="boot">오늘의 레슨을 불러오는 중입니다.</p></div></main>
+<nav class="tabs" id="tabs" aria-label="화면 이동">
+  <a href="#today" data-tab="today" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>홈</a>
+  <a href="#history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>기록</a>
+  <a href="#stories" data-tab="stories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>답변</a>
+  <a href="#weak" data-tab="weak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/></svg>분석</a>
+  <a href="#mock" data-tab="mock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13V9M9 3h6"/></svg>모의고사</a>
+</nav>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

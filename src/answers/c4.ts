@@ -1,0 +1,85 @@
+// 사이클 4: 음악 감상하기 · 휴대폰·기술 · 이어폰 구매 · 쇼핑·패션
+export const c4: Record<string, string[]> = {
+  'c4-mon1': [
+    "0 Well, *when it comes to* music, *I'd say* I listen to ballads and pop songs the most.",
+    "1 *First of all*, I love ballads because the lyrics are beautiful and easy to understand. *On top of that*, I enjoy pop songs with a strong beat when I need energy.",
+    "2 My favorite singer is a Korean ballad singer with a really warm voice. *What I like most is* that her songs comfort me after a hard day.",
+    "3 *That's why* her albums are always on my playlist.",
+  ],
+  'c4-mon2': [
+    "0 *I usually* listen to music every day, mostly on my way to work and back home.",
+    "1 First, I put on my wireless earphones as soon as I leave home. *After that*, I open a streaming app on my phone and play my morning playlist. In the evening, I listen to calm songs while I cook or take a shower.",
+    "2 But *whenever* I need to focus at work, I turn the music off or listen to songs without words.",
+    "3 *I mean*, music is like a friend to me. *It really helps me* change my mood.",
+  ],
+  'c4-tue1': [
+    "0 I first became interested in music when I was in middle school. *At that time*, my older brother was always playing rock songs in his room.",
+    "1 One day, he gave me his old music player, and I started listening to his favorite bands.",
+    "2 At first, the music sounded too loud to me, and I didn't understand why he liked it.",
+    "3 But I kept listening, and *before I knew it*, I was singing along. Later, when I started working, my taste slowly changed to calm ballads.",
+    "4 *Looking back*, my brother opened the door to music for me. *These days*, I listen to almost every kind of music.",
+  ],
+  'c4-tue2': [
+    "0 *I still remember* the first concert I went to. It was about five years ago, and I went with my best friend.",
+    "1 We had bought the tickets three months earlier, and we arrived two hours before it started.",
+    "2 *But then*, it started to rain. It was an outdoor concert, and we didn't have umbrellas, so we got completely wet.",
+    "3 *Luckily*, the singer came out and said we would have fun together in the rain. Everyone started jumping and singing, and nobody cared about the rain anymore.",
+    "4 *Looking back*, it was the best night of my life. *I had never* felt so free before.",
+  ],
+  'c4-fri1': [
+    "0 Let me compare ballads and dance music. Ballads are slow and emotional, and the lyrics are usually about love or memories. I listen to them when I'm alone at night.",
+    "1 *On the other hand*, dance music is fast and exciting. People listen to it at parties or when they exercise.",
+    "2 *The biggest difference is* the feeling they give you. Ballads calm you down, while dance music makes you want to move. But *both of them* can make a bad day better.",
+    "3 *Personally*, I prefer ballads because I can focus on the story in the song.",
+  ],
+  'c4-fri2': [
+    "0 In the past, people *used to* buy CDs or download songs one by one. *These days*, almost everyone uses streaming apps and wireless earphones.",
+    "1 *I think it's because* streaming is cheap and convenient. You can listen to millions of songs for a small monthly fee.",
+    "2 *As a result*, people discover new music more easily, and some people say an app knows their taste better than they do. *On the other hand*, others worry that musicians don't earn enough from streaming.",
+    "3 *In my opinion*, the technology is great for listeners. *For example*, my app made a playlist for me last week, and I found three new favorite songs.",
+  ],
+  'c4-a1': [
+    "0 Well, I have a smartphone that I bought about two years ago, and *I'd say* I can't live without it.",
+    "1 *First of all*, I use it to send messages and make video calls with my family. *On top of that*, I use it to take photos, pay for things, and find my way with a map app.",
+    "2 *What I like most is* the camera. It takes really clear pictures, even at night, so I don't need a separate camera when I travel.",
+    "3 *To be honest*, I probably use it too much, but it makes my life so much easier.",
+  ],
+  'c4-a2': [
+    "0 It happened about six months ago. I was preparing an important presentation for work at home.",
+    "1 I had been working on it for three days, and I was almost finished.",
+    "2 *But then*, my laptop suddenly froze, and the screen went black. I hadn't saved the file for an hour, so I panicked.",
+    "3 I turned it off and on again, and *luckily*, the program had saved a copy by itself. I lost only a few minutes of work.",
+    "4 *I was so relieved*. *Since then*, I save my files every ten minutes, and I keep a copy online.",
+  ],
+  'c4-rp11': [
+    "0 Hi, I'm looking for new wireless earphones, and I'd like to ask a few questions.",
+    "1 First, *could you tell me* which model is the most popular these days? *I'd also like to know* how long the battery lasts on one charge. *I was wondering if* they are okay to use in the rain because I often go jogging. And how much are they?",
+    "2 Okay, I see. *Thanks for your help*. I think I'll take the black ones.",
+  ],
+  'c4-rp12': [
+    "0 Hi, I'm calling because *there's a problem with* the earphones I bought at your store yesterday.",
+    "1 *I'm really sorry, but* the left one doesn't make any sound. I tried charging them and connecting them again, but nothing changed.",
+    "2 So, could I exchange them for a new pair? *If that's not possible*, *how about* repairing them for free? *Or maybe* I could just get a refund. I still have the receipt.",
+    "3 *Which option works best for you*? I can visit your store this evening.",
+  ],
+  'c4-rp13': [
+    "0 Yes, I have. Last year, I ordered a winter jacket from an online store.",
+    "1 It looked great in the photos, and the reviews were really good.",
+    "2 *But then*, when the package arrived, the jacket was much smaller than I expected. *To make matters worse*, one of the buttons was missing.",
+    "3 I took some photos and sent them to the store. *Luckily*, they apologized and sent me a bigger one in three days. I didn't even have to pay for the delivery.",
+    "4 *Since then*, I always check the size chart carefully. *I learned that* photos don't tell you everything.",
+  ],
+  'c4-b1': [
+    "0 *I still remember* shopping for my first suit. It was about five years ago, right before my first job interview.",
+    "1 I went to a big department store with my father because *I had never* bought a suit before.",
+    "2 I tried on more than ten suits, but none of them fit me well. I was getting tired and nervous.",
+    "3 *In the end*, an old salesperson found a dark blue suit that fit me perfectly. My father paid for it and said he was proud of me.",
+    "4 *Looking back*, it was more than just shopping. I wore that suit to the interview, and I got the job.",
+  ],
+  'c4-b2': [
+    "0 In the past, people in my country *used to* shop at markets or department stores. They wanted to touch the clothes and try them on.",
+    "1 *These days*, *more and more people* shop online. They compare prices on their phones and get their orders the next day. Also, people wear more comfortable clothes like sneakers, even to work.",
+    "2 I think shopping has changed *mainly because* online stores are cheaper and faster.",
+    "3 *Personally*, I buy most things online, but I still go to a store for shoes.",
+  ],
+};
