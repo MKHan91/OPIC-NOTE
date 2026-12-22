@@ -4,7 +4,8 @@ import { FRAMES, TOPICS, SP, SURVEY, TAGS, START, phaseOf, mkQ, plan, frameOf } 
 import { ANSWERS, EXPR, segments, plainAnswer, sentencesOf, expressionsOf, connectorsIn, exampleFor, exprPool, alternatesOf, varyQuestion } from './answers';
 import { thinkOf, APPROACH, GUIDE, spot } from './answers/think';
 import { SHORT, leadOf } from './answers/short';
-import { STAGES, STAGE_SUB, BUILD_GUIDE, JOINS, growLines, joinText, defaultJoin, jointOf, addsOf } from './answers/build';
+import { STAGES, STAGE_SUB, BUILD_GUIDE, JOINS, growLines, growKo, joinText, defaultJoin, jointOf, addsOf } from './answers/build';
+import { koOf } from './answers/ko';
 import { LINKERS, FILLERS, linesFor, hintsFor, sentenceOf, cleanBlank, HANGUL, pairIdx, linksUsed, modeOf, MODE_TENSE } from './answers/expand';
 import { splitSentences, marksIn } from './answers/core';
 import { caps, inClaude, speech, say, sayRepeat, lastSayIssue, whenSoundOn, hush, canSpeak, initPlatform, paceInfo, paceTarget, setPaceTarget, onPace, onSayFail, onSpeech, onSoundEvent, soundIssue, sound, voiceInfo, setVoice, PACE_OPTIONS, PACE_DEFAULT } from './platform';
@@ -12,7 +13,7 @@ import { S, sync, put, del, loadCache, saveCache, queueCache, connectDb, exportD
 
 const view: any = $('#view');
 const ui: any = {
-  tab: 'today', drafts: {}, spoken: {}, t0: {}, showSteps: true, showKo: false, showBuild: null, beginner: true, qText: false, thriceNow: false, mask: false, shadow: null, weekOff: 0, resume: {},
+  tab: 'today', drafts: {}, spoken: {}, t0: {}, showSteps: true, showKo: false, koLong: false, showBuild: null, beginner: true, qText: false, thriceNow: false, mask: false, shadow: null, weekOff: 0, resume: {},
   player: null, mock: null, mockOpen: null, open: {}, sheet: null, libC: null, libR: null, libOpen: null,
   hist: { month: null, day: null, filter: 'all', open: null }, storyMode: 'lib', editStory: null, editText: '', tagStory: null,
   weakOpen: null, memo: null, busy: null, confirm: null, listening: false, backup: null,
@@ -32,8 +33,8 @@ const ICON = {
 
 /* ---------- 이 기기에만 두는 화면 상태 ---------- */
 const UI_KEY = 'opic-al-note-ui';
-function loadUi() { try { const u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); if (u && typeof u === 'object') { if (u.resume && typeof u.resume === 'object') ui.resume = u.resume; if (typeof u.showSteps === 'boolean') ui.showSteps = u.showSteps; if (typeof u.showKo === 'boolean') ui.showKo = u.showKo; if (typeof u.showBuild === 'boolean') ui.showBuild = u.showBuild; else if (u.showHow === false && u.showLong !== true) ui.showBuild = false; if (typeof u.qText === 'boolean') ui.qText = u.qText; if (typeof u.thriceNow === 'boolean') ui.thriceNow = u.thriceNow; if (typeof u.beginner === 'boolean') ui.beginner = u.beginner; } } catch (e) { /* 무시 */ } }
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ resume: ui.resume, showSteps: ui.showSteps, showKo: ui.showKo, showBuild: ui.showBuild, beginner: ui.beginner, qText: ui.qText, thriceNow: ui.thriceNow })); } catch (e) { /* 무시 */ } }
+function loadUi() { try { const u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); if (u && typeof u === 'object') { if (u.resume && typeof u.resume === 'object') ui.resume = u.resume; if (typeof u.showSteps === 'boolean') ui.showSteps = u.showSteps; if (typeof u.showKo === 'boolean') ui.showKo = u.showKo; if (typeof u.koLong === 'boolean') ui.koLong = u.koLong; if (typeof u.showBuild === 'boolean') ui.showBuild = u.showBuild; else if (u.showHow === false && u.showLong !== true) ui.showBuild = false; if (typeof u.qText === 'boolean') ui.qText = u.qText; if (typeof u.thriceNow === 'boolean') ui.thriceNow = u.thriceNow; if (typeof u.beginner === 'boolean') ui.beginner = u.beginner; } } catch (e) { /* 무시 */ } }
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ resume: ui.resume, showSteps: ui.showSteps, showKo: ui.showKo, koLong: ui.koLong, showBuild: ui.showBuild, beginner: ui.beginner, qText: ui.qText, thriceNow: ui.thriceNow })); } catch (e) { /* 무시 */ } }
 
 /* ---------- 파생 값 ---------- */
 const LV = ['IM1', 'IM2', 'IM3', 'IH', 'AL'];
@@ -304,10 +305,16 @@ const beginner = () => ui.beginner !== false;
 /** 추천 답변을 '만드는 법 적용'(①~⑤를 문단마다)으로 볼지. 처음에는 켜져 있습니다. */
 const buildOn = (qk: string) => (typeof ui.showBuild === 'boolean' ? ui.showBuild : true) && !!thinkOf(qk) && segments(qk).length > 0;
 const howChip = (qk: string) => thinkOf(qk) ? `<button data-act="toggleHow" class="${buildOn(qk) ? 'on' : ''}" aria-pressed="${buildOn(qk)}">만드는 법 적용</button>` : '';
+/** ④ 다시 길게의 영어에 한국어 뜻을 함께 보일지(처음에는 꺼져 있고, 한 번 켜면 어디서나 켜져 있습니다) */
+const koLongOn = () => ui.koLong === true;
+/** ④ 한국어 뜻 켜고 끄기. w: 다시 그린 뒤 같은 칩에 초점을 돌려주는 자리 이름 */
+const koLongChip = (w: string, label = '한국어 뜻') => `<button type="button" data-act="toggleKoLong" data-w="${w}" class="kochip${koLongOn() ? ' on' : ''}" aria-pressed="${koLongOn()}">${label}</button>`;
+/** 추천 답변 문단 하나의 한국어 뜻(켜져 있을 때만) */
+const akoHtml = (qk: string, i: number) => { const t = koLongOn() ? koOf(qk, i) : ''; return t ? `<p class="ako" lang="ko">${esc(t)}</p>` : ''; };
 /** 보기 칩 묶음: 만드는 법 적용 · (끄면) 뼈대 표시와 한글 메모 · 표현 가리기. mask: 표현 가리기 칩을 넣을지 */
 function viewChips(q: any, mask: boolean) {
   const H = buildOn(q.qk);
-  return `${howChip(q.qk)}${H ? '' : `<button data-act="toggleSteps" class="${ui.showSteps ? 'on' : ''}" aria-pressed="${ui.showSteps}">뼈대 표시</button>`}${mask ? `<button data-act="toggleMask" class="${ui.mask ? 'on' : ''}" aria-pressed="${ui.mask}">표현 가리기</button>` : ''}${H ? '' : koChip(q.qk)}`;
+  return `${howChip(q.qk)}${H ? '' : `<button data-act="toggleSteps" class="${ui.showSteps ? 'on' : ''}" aria-pressed="${ui.showSteps}">뼈대 표시</button>`}${mask ? `<button data-act="toggleMask" class="${ui.mask ? 'on' : ''}" aria-pressed="${ui.mask}">표현 가리기</button>` : ''}${H ? koLongChip('view', '④ 한국어 뜻') : koChip(q.qk)}`;
 }
 /** 보기에 맞는 답변 본문 */
 function answerBody(q: any, mask: boolean, P?: any) {
@@ -426,7 +433,7 @@ function howBlock(q: any, mask: boolean, P?: any) {
       <dl class="bsteps">
         <div><dt>${bno(1)}한글</dt><dd><span class="kline">${esc(T.memos[i] || '')}</span><span class="tq">${esc(A.asks[s.step] || '')}</span></dd></div>
         ${sh ? `<div><dt>${bno(2)}짧게</dt><dd><span class="en">${esc(sh)}</span><span class="wcn">${wc(sh)}단어</span></dd></div>` : ''}
-        <div class="b4"><dt>${bno(3)}길게</dt><dd><p class="atext en">${bText(s, j.len, mask, todayIdx, tipEn)}</p><p class="adds">${sh && d > 0 ? `<span class="wcn">+${d}단어</span>` : ''}${add.map(k => `<span class="addk">+${esc(k)}</span>`).join('')}</p></dd></div>
+        <div class="b4"><dt>${bno(3)}길게</dt><dd><p class="atext en">${bText(s, j.len, mask, todayIdx, tipEn)}</p>${akoHtml(q.qk, i)}<p class="adds">${sh && d > 0 ? `<span class="wcn">+${d}단어</span>` : ''}${add.map(k => `<span class="addk">+${esc(k)}</span>`).join('')}</p></dd></div>
         <div><dt>${bno(4)}잇기</dt><dd>${j.kind !== 'none' ? `<b class="jn en">${esc(j.text)}</b> ` : ''}<span class="jw">${esc(j.why)}</span></dd></div>
       </dl>
       ${T.tip && s.plain.includes(tipEn) ? `<p class="anote">${bno(2)}<b>쉬운 영어로 옮기기</b><span class="kline">${esc(T.tip.ko)}</span><span class="en">${esc(tipEn)}</span></p>` : ''}</div>`;
@@ -449,7 +456,7 @@ function thinkBlock(q: any, upto: number) {
   if (upto >= 1) h += sec(1, `<p class="hint">칸마다 쉬운 영어 한 문장입니다. 주어와 동사부터, 열 단어 안팎. 칸을 잇는 말은 아직 붙이지 않습니다.</p><ol class="tgrow">${segs.map((s, i) => `<li class="s${s.step}"><b>${name(s)}</b><span class="kline">${esc(T.memos[i] || '')}</span><span class="en eline">${esc(SH[i] || '')}</span></li>`).join('')}</ol>
     <p class="tsum">짧게 이어 말하면 <b>${wc(shortAll)}단어</b>입니다. 질문에 대한 답은 다 들어 있지만 AL 분량에는 모자랍니다.</p>${canSpeak() ? `<p class="row">${listenBtn(shortAll)}</p>` : ''}${tipHtml(q.qk)}`,
     '다음을 누르기 전에, 짧은 문장마다 한두 문장씩 덧붙여 말해 보세요. 언제? 누구와? 왜? 기분은?');
-  if (upto >= 2) h += sec(2, `<p class="hint">짧은 문장에 살(때 · 누구·어디 · 이유 · 느낌, 예를 들면)을 한두 문장씩 붙인 것이 AL 답변의 문단입니다.</p>${segs.map((s, i) => { const add = addsOf(SH[i] || '', s.plain.slice(J[i].len)), d = wc(s.plain) - wc(SH[i] || ''); return `<div class="grow1 seg s${s.step}"><p class="gl"><b>${name(s)}</b><span class="en">${esc(SH[i] || '')}</span></p><p class="en eline">${bText(s, 0, false, todayIdx, '')}</p><p class="adds">${d > 0 ? `<span class="wcn">+${d}단어</span>` : ''}${add.map(k => `<span class="addk">+${esc(k)}</span>`).join('')}</p></div>`; }).join('')}`,
+  if (upto >= 2) h += sec(2, `<div class="hintrow"><p class="hint">짧은 문장에 살(때 · 누구·어디 · 이유 · 느낌, 예를 들면)을 한두 문장씩 붙인 것이 AL 답변의 문단입니다.</p><p class="chips">${koLongChip('think')}</p></div>${segs.map((s, i) => { const add = addsOf(SH[i] || '', s.plain.slice(J[i].len)), d = wc(s.plain) - wc(SH[i] || ''); return `<div class="grow1 seg s${s.step}"><p class="gl"><b>${name(s)}</b><span class="en">${esc(SH[i] || '')}</span></p><p class="en eline">${bText(s, 0, false, todayIdx, '')}</p>${akoHtml(q.qk, i)}<p class="adds">${d > 0 ? `<span class="wcn">+${d}단어</span>` : ''}${add.map(k => `<span class="addk">+${esc(k)}</span>`).join('')}</p></div>`; }).join('')}`,
     '다음을 누르기 전에, 칸이 바뀌는 자리에 잇는 말을 넣어 처음부터 끝까지 이어 말해 보세요.');
   if (upto >= 3) h += sec(3, `<p class="hint">칸이 바뀌는 자리에 잇는 말을 붙여 한 덩어리로 말합니다. 칸 안의 문장은 and then, because, so 같은 이어 주는 말로 잇습니다.</p><ol class="jlist">${segs.map((s, i) => `<li><b>${name(s)}</b>${J[i].kind !== 'none' ? `<span class="jn en">${esc(J[i].text)}</span>` : ''}<span class="jw">${esc(J[i].why)}</span></li>`).join('')}</ol>
     <div class="model en">${segs.map((s, i) => `<p class="seg s${s.step}">${bText(s, J[i].len, false, todayIdx, '')}</p>`).join('')}</div>
@@ -504,12 +511,20 @@ function growLineHtml(q: any, B: any, k: number, li: number, L: any, memo: strin
   return `<li class="exline c${li}${done ? ' done' : ''}" aria-labelledby="gh${id}">
     <div class="exhead"><span class="exno" aria-hidden="true">+</span><h3 id="gh${id}">${esc(L.cat)}</h3><span class="exst" id="gst${id}">${done ? '완성' : `영어로 채운 칸 ${filled}/${n}`}</span></div>
     <p class="en expv" lang="en" id="gpv${id}">${exPreview(L, vals)}</p>
+    ${growKoHtml(q.frame, k, li)}
     ${L.blanks.map((b: any, bi: number) => { const key = `${id}-${bi}`, v = str(vals[bi], 120), ko = HANGUL.test(v), hint = growHint(memo, key, b.k, B), open = !!(B.gs[key] && hint); return `<div class="exf">
       <label for="gb${key}"><span class="bn" aria-hidden="true">${CIRC[bi]}</span>${esc(b.cue)}</label>
       <input id="gb${key}" type="text" class="en" lang="en" data-gb="${key}" data-qk="${q.qk}" value="${esc(v)}" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="true" enterkeyhint="next" aria-describedby="gbe${key}${open ? ` gbk${key}` : ''}${ko ? ` gbw${key}` : ''}"${ko ? ' aria-invalid="true"' : ''}>
       <div class="exrow"><p class="exe" id="gbe${key}">예: <span class="en">${esc(b.ex)}</span></p><div class="exk${open ? ' open' : ''}" id="gbk${key}">${hint}</div></div>
       <p class="exw" id="gbw${key}"${ko ? '' : ' hidden'}>영어로 적어 주세요. 막히면 예나 키워드 힌트를 보세요.</p></div>`; }).join('')}
   </li>`;
+}
+/** ④ 살 붙이기 틀의 한국어 뜻(예를 넣은 문장). 빈칸 자리에는 영어 틀과 같은 번호를 붙입니다. */
+function growKoHtml(frame: string, k: number, li: number) {
+  if (!koLongOn()) return '';
+  const parts = growKo(frame, k, li);
+  if (!parts.length) return '';
+  return `<p class="exko" lang="ko"><span class="exkol">예를 넣은 뜻</span>${parts.map(p => typeof p === 'string' ? esc(p) : `<span class="kbl">${p.b >= 0 ? `<span class="bn" aria-hidden="true">${CIRC[p.b]}</span>` : ''}${esc(p.t)}</span>`).join('')}</p>`;
 }
 function growHint(memo: string, key: string, kind: string, B: any) {
   const H = hintsFor(memo, kind);
@@ -854,11 +869,11 @@ function stepView(P: any, st: any): { body: string; foot: string } {
         <section class="growslot" aria-label="${esc(F.steps[k][0])} 칸">
           <p class="gline"><span class="gk">${bno(1)}한글</span><span class="kline">${memo ? esc(memo) : '<i>비워 둔 칸</i>'}</span></p>
           <p class="gline"><span class="gk">${bno(2)}짧게</span>${okEn(s) ? `<span class="en">${esc(s)}</span>` : `<span class="hint">③에서 비워 둔 칸이에요.${si >= 0 && SH[si] ? ` 예: <span class="en">${esc(SH[si])}</span>` : ''}</span>`}</p>
-          <h2 class="gh">${bno(3)}살 붙이기 <span class="hint">하나 이상 채우세요. 칸의 한글 키워드에서 힌트를 찾아 드립니다.</span></h2>
+          <div class="ghrow"><h2 class="gh">${bno(3)}살 붙이기 <span class="hint">하나 이상 채우세요. 칸의 한글 키워드에서 힌트를 찾아 드립니다.</span></h2><p class="chips">${koLongChip('grow')}</p></div>
           <ol class="exlist growlist">${lines.map((L, li) => growLineHtml(q, B, k, li, L, memo)).join('')}</ol>
           <div class="exf gfree"><label for="gf${k}">직접 더 붙이기 <span class="hint">선택 · 예를 들기(For example, …), 풀어 말하기(I mean, …)</span></label><input id="gf${k}" type="text" class="en" lang="en" data-gfree="${q.qk}" data-i="${k}" value="${esc(str(B.gf[k], 300))}" maxlength="300" autocomplete="off" autocapitalize="sentences" spellcheck="true" enterkeyhint="done"></div>
           <div class="gnow" id="gnow">${growNowHtml(q, B, k)}</div>
-          ${seg ? `<details class="gex" data-open="gex:${q.qk}:${k}" ${ui.open['gex:' + q.qk + ':' + k] ? 'open' : ''}><summary>AL 답변은 이 칸을 이렇게 늘렸어요</summary><p class="gline"><span class="gk">짧게</span><span class="en">${esc(SH[si] || '')}</span></p><p class="en gexl">${esc(seg.plain)}</p><p class="adds">${addsOf(SH[si] || '', seg.plain.slice(jointOf(q.frame, k, seg.plain).len)).map(c => `<span class="addk">+${esc(c)}</span>`).join('')}</p></details>` : ''}
+          ${seg ? `<details class="gex" data-open="gex:${q.qk}:${k}" ${ui.open['gex:' + q.qk + ':' + k] ? 'open' : ''}><summary>AL 답변은 이 칸을 이렇게 늘렸어요</summary><p class="gline"><span class="gk">짧게</span><span class="en">${esc(SH[si] || '')}</span></p><p class="en gexl">${esc(seg.plain)}</p>${akoHtml(q.qk, si)}<p class="adds">${addsOf(SH[si] || '', seg.plain.slice(jointOf(q.frame, k, seg.plain).len)).map(c => `<span class="addk">+${esc(c)}</span>`).join('')}</p></details>` : ''}
         </section>
         <p class="sr" id="exlive" aria-live="polite"></p>`,
         foot: (k > 0 ? '<button class="btn side" data-act="gPrev">이전 칸</button>' : back) + `<button class="btn primary" data-act="pNext">${k < n - 1 ? `다음 칸 · ${esc(F.steps[k + 1][0])}` : '⑤ 하나로 잇기'}</button>`,
@@ -1064,7 +1079,7 @@ function vHow() {
     `<p class="tlabel">과거 경험을 묻는 질문이라 과거 시제로, 뼈대는 다섯 칸입니다.</p><ol class="frame">${FRAMES[fr].steps.map((s: any, i: number) => `<li><b>${s[0]}</b><span class="en">${starterHtml(fr, i)}</span></li>`).join('')}</ol><p class="hint bkey"><b class="jn">진하게</b> 표시한 앞말은 ⑤에서 칸을 잇는 말로, 나머지는 ③에서 짧은 문장을 만드는 틀로 씁니다.</p>`,
     T ? `<ol class="tgrow">${segs.map((s, i) => `<li class="s${s.step}"><b>${name(s)}</b><span class="tq">${esc(A0.asks[s.step] || '')}</span><span class="kline">${esc(T.memos[i] || '')}</span></li>`).join('')}</ol>` : '',
     `<ol class="tgrow">${segs.map((s, i) => `<li class="s${s.step}"><b>${name(s)}</b><span class="en eline">${esc(SH[i] || '')}</span></li>`).join('')}</ol><p class="tsum">짧게 이어 말하면 <b>${wc(shortAll)}단어</b>입니다.</p>${canSpeak() ? `<p class="row">${listenBtn(shortAll)}</p>` : ''}`,
-    [0, 2].map(i => { const s = segs[i], add = addsOf(SH[i] || '', s.plain.slice(J[i].len)); return `<div class="grow1 seg s${s.step}"><p class="gl"><b>${name(s)}</b><span class="en">${esc(SH[i] || '')}</span></p><p class="en eline">${bText(s, 0, false, todayIdx, '')}</p><p class="adds"><span class="wcn">+${wc(s.plain) - wc(SH[i] || '')}단어</span>${add.map(k => `<span class="addk">+${esc(k)}</span>`).join('')}</p></div>`; }).join('') + `<p class="hint">다섯 칸을 모두 이렇게 늘리면 ${wc(longAll)}단어가 됩니다. 칸마다의 모습은 추천 답변의 ‘만드는 법 적용’에서 볼 수 있습니다.</p>`,
+    `<p class="chips">${koLongChip('guide')}</p>` + [0, 2].map(i => { const s = segs[i], add = addsOf(SH[i] || '', s.plain.slice(J[i].len)); return `<div class="grow1 seg s${s.step}"><p class="gl"><b>${name(s)}</b><span class="en">${esc(SH[i] || '')}</span></p><p class="en eline">${bText(s, 0, false, todayIdx, '')}</p>${akoHtml(qk, i)}<p class="adds"><span class="wcn">+${wc(s.plain) - wc(SH[i] || '')}단어</span>${add.map(k => `<span class="addk">+${esc(k)}</span>`).join('')}</p></div>`; }).join('') + `<p class="hint">다섯 칸을 모두 이렇게 늘리면 ${wc(longAll)}단어가 됩니다. 칸마다의 모습은 추천 답변의 ‘만드는 법 적용’에서 볼 수 있습니다.</p>`,
     `${chainHtml(fr, joins)}<ol class="jlist">${segs.map((s, i) => `<li><b>${name(s)}</b>${J[i].kind !== 'none' ? `<span class="jn en">${esc(J[i].text)}</span>` : ''}<span class="jw">${esc(J[i].why)}</span></li>`).join('')}</ol><div class="model en">${segs.map((s, i) => `<p class="seg s${s.step}">${bText(s, J[i].len, false, todayIdx, '')}</p>`).join('')}</div><p class="tsum">이은 답 <b>${wc(longAll)}단어</b> · 짧게 버전의 ${Math.round(wc(longAll) / Math.max(1, wc(shortAll)))}배쯤</p>${canSpeak() ? `<p class="row">${listenBtn(longAll)}</p>` : ''}`,
   ];
   const extra: Record<number, string> = {
@@ -1535,6 +1550,11 @@ const A: any = {
   spoken(b: any) { if (b.dataset.qk) ui.spoken[b.dataset.qk] = b.checked; },
   toggleSteps() { ui.showSteps = !ui.showSteps; saveUi(); render(true); },
   toggleKo() { ui.showKo = !ui.showKo; saveUi(); render(true); },
+  toggleKoLong(b: any) {
+    const w = String((b && b.dataset.w) || '');
+    ui.koLong = !koLongOn(); saveUi(); render(true);
+    const c = $(`[data-act="toggleKoLong"][data-w="${w}"]`); if (c) c.focus({ preventScroll: true });
+  },
   toggleHow() { ui.showBuild = !(typeof ui.showBuild === 'boolean' ? ui.showBuild : true); saveUi(); render(true); },
   toggleMask() { ui.mask = !ui.mask; render(true); },
   unmask(b: any) { b.classList.remove('mask'); },

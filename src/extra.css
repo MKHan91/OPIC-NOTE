@@ -626,3 +626,15 @@ details.mockhelp summary .bchain{flex:1 1 100%;padding-bottom:6px}
 .jn mark:not(.mask){background:none;color:inherit;font-weight:inherit;box-shadow:none}
 /* 실전 2문제: 몇 번째 문제인지 */
 .silno{font-weight:700;color:var(--accent)}
+/* ④ 다시 길게의 한국어 뜻: 켜면 영어 문단 바로 아래에 옅은 글씨로 붙습니다. */
+.ako{margin:6px 0 0;padding-left:10px;border-left:2px solid var(--accent-soft);font:400 14px/1.65 var(--ui);color:var(--muted);overflow-wrap:anywhere}
+.gex .ako,.grow1 .ako{margin-top:2px}
+.exko{margin:0;font:400 14px/1.7 var(--ui);color:var(--muted);overflow-wrap:anywhere}
+.exkol{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--ink);font:600 11.5px/1.7 var(--ui);vertical-align:1px}
+.kbl{color:var(--ink);border-bottom:1.5px dotted var(--accent);padding-bottom:1px}
+.kbl .bn{margin-right:2px;font-size:12px;color:var(--accent)}
+.ghrow,.hintrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.ghrow .gh{flex:1 1 210px}
+.hintrow>.hint{flex:1 1 210px;margin:0}
+.ghrow>.chips,.hintrow>.chips{margin:0;flex:none}
+.chips button.kochip{min-height:32px}
