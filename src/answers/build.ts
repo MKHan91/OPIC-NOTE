@@ -17,7 +17,7 @@ export const BUILD_GUIDE = {
   lead: '레슨의 “이 순서로 말합니다”가 답변의 뼈대입니다. 뼈대 칸마다 한글 키워드를 적고, 영어로 짧게 한 문장씩 말한 뒤, 한두 문장씩 살을 붙여 길게 만들고, 잇는 말로 한 덩어리로 이어 말합니다. 처음에는 단계마다 멈춰도 괜찮습니다. 익숙해지면 ②~⑤가 머릿속에서 10초 안에 지나갑니다.',
   steps: [
     { pts: [
-      '질문 유형을 알아보면 말할 순서가 정해집니다. 과거 경험이면 배경 → 사건 → 문제 → 해결 → 느낀 점입니다.',
+      '질문이 묻는 것을 알아보면 말할 순서가 정해집니다. 문제가 생긴 일을 물으면 배경 → 그때 상황 → 문제 → 해결 → 느낀 점, 기억에 남는 일을 물으면 가장 기억나는 순간이 가운데에 옵니다.',
       '시제를 정합니다. 질문의 동사를 따라갑니다. What happened면 과거, What do you usually면 현재입니다.',
       '묻는 것을 셉니다. what, where, why마다 답이 한 덩어리씩 필요합니다. 빠뜨린 것이 없는지 뼈대 칸에 하나씩 맞춰 봅니다.'] },
     { pts: [
@@ -53,7 +53,7 @@ export const BUILD_GUIDE = {
 export const JOINS: Record<string, string[][]> = {
   desc: [['Well,', ''], ['First of all,', 'Also,', ''], ['Personally,', 'Most of all,', ''], ["That's why", 'So', 'Anyway,']],
   routine: [['', 'Well,'], ['First,', 'Usually,', ''], ['But', 'However,', 'Sometimes,'], ['Honestly,', 'Overall,', '']],
-  exp: [['', 'Well,'], ['So', 'And then,', 'One day,'], ['But then,', 'Suddenly,', 'Unfortunately,'], ['Luckily,', 'In the end,', 'So'], ['Looking back,', 'Since then,', 'In the end,']],
+  exp: [['', 'Well,'], ['At that time,', 'So', 'And then,', 'One day,'], ['But then,', 'Suddenly,', 'Unfortunately,'], ['Luckily,', 'In the end,', 'So'], ['Looking back,', 'Since then,', 'In the end,']],
   compare: [['', 'In the past,', 'Well,'], ['But these days,', 'Now,', 'On the other hand,'], ["I think that's mainly because", 'I think', ''], ['Personally,', 'Honestly,', 'Overall,']],
   issue: [['', 'Well,', 'These days,'], ["I think it's because", 'This is because', ''], ['As a result,', 'Because of this,', 'So'], ['In my opinion,', 'Personally,', 'Honestly,']],
   rp11: [['Hi,', ''], ['First,', 'Also,', ''], ['Okay,', 'Great,', '']],
@@ -152,8 +152,8 @@ export function joinText(joint: string, text: string) {
   return joint ? `${joint} ${lowerFirst(t)}` : capFirst(t);
 }
 /** 기본 잇는 말: 글이 이미 잇는 말로 시작하면 붙이지 않습니다(내 말 그대로). */
-export function defaultJoin(frame: string, slot: number, text: string) {
-  const opts = (JOINS[frame] || [])[slot] || [''], t = String(text || '').trim();
+export function defaultJoin(opts: string[], text: string) {
+  const t = String(text || '').trim();
   if (!t) return opts[0];
   if (leadOf(t).lead) return '';
   if (opts.some(o => o && startsLike(t, o))) return '';
@@ -178,7 +178,7 @@ const LINK_USE: Record<string, string> = {
   'so': '앞 칸의 결과로 이어질 때', 'and then': '그다음 일로 넘어갈 때', 'then': '그다음 일로 넘어갈 때', 'but then': '예상과 다른 일로 넘어갈 때', 'but': '앞과 다른 이야기로 넘어갈 때',
   'luckily': '해결로 넘어갈 때', 'fortunately': '해결로 넘어갈 때', 'thankfully': '해결로 넘어갈 때', 'in the end': '결과로 마무리할 때', 'finally': '마지막 일로 넘어갈 때',
   'looking back': '돌아보며 느낀 점을 말할 때', 'when i look back': '돌아보며 느낀 점을 말할 때', 'thinking back': '돌아보며 느낀 점을 말할 때', 'since then': '그 뒤로 달라진 것을 말할 때',
-  'at first': '처음 상황부터 꺼낼 때', 'one day': '사건을 꺼낼 때', 'first of all': '하나씩 꺼내기 시작할 때', 'first': '하나씩 꺼내기 시작할 때', 'to begin with': '하나씩 꺼내기 시작할 때',
+  'at first': '처음 상황부터 꺼낼 때', 'at that time': '그때 상황을 그릴 때', 'one day': '사건을 꺼낼 때', 'first of all': '하나씩 꺼내기 시작할 때', 'first': '하나씩 꺼내기 시작할 때', 'to begin with': '하나씩 꺼내기 시작할 때',
   "that's why": '앞에서 말한 이유를 받아 정리할 때', "so that's why": '앞에서 말한 이유를 받아 정리할 때', 'this is why': '앞에서 말한 이유를 받아 정리할 때',
   'personally': '내 생각으로 넘어갈 때', 'in my opinion': '내 생각으로 넘어갈 때', 'as for me': '내 이야기로 넘어갈 때', 'these days': '요즘 이야기로 넘어갈 때', 'nowadays': '요즘 이야기로 넘어갈 때',
   'in the past': '예전 이야기로 시작할 때', 'as a result': '결과와 영향을 말할 때', 'because of this': '결과와 영향을 말할 때', 'on the other hand': '다른 쪽으로 넘어갈 때', 'however': '앞과 다른 이야기로 넘어갈 때',

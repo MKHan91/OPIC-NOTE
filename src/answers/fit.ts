@@ -45,3 +45,34 @@ export function normFit(r: any): FitTpl[] {
   }
   return out;
 }
+/* ---------- 한글로 쓴 말과 비슷한 예 찾기(기다리지 않고 바로) ---------- */
+/** 틀의 예 [한국어, 영어]. 처음 쓸 때 한 번만 모읍니다. */
+let PHR: { ko: string; en: string }[] | null = null;
+function phrases() {
+  if (PHR) return PHR;
+  const seen = new Set<string>(); PHR = [];
+  Object.keys(FIT).forEach(qk => FIT[qk].forEach(sl => sl.forEach(([, e, k]) => {
+    const ko = koParts(k).find(p => typeof p !== 'string') as { t: string } | undefined, m = /\{\w+\|[^|}]+\|([^}]+)\}/.exec(e);
+    if (ko && m && ko.t.length <= 24 && !seen.has(ko.t)) { seen.add(ko.t); PHR!.push({ ko: ko.t, en: m[1] }); }
+  })));
+  return PHR;
+}
+/** 적은 한글의 낱말이 모두 들어 있는 예를 찾습니다. 낱말이 둘 이상일 때만, 길이가 비슷한 것부터 둘까지 */
+export function phraseHints(text: string): { from: string; en: string }[] {
+  const t = String(text || '').trim();
+  if (/[A-Za-z]/.test(t) || t.length > 40) return [];
+  const w = t.split(/\s+/).map(x => x.replace(/[^가-힣0-9]/g, '')).filter(Boolean).map(x => x.length > 2 ? x.slice(0, x.length - 1) : x);
+  if (w.length < 2) return [];
+  return phrases().filter(p => w.every(x => p.ko.indexOf(x) >= 0) && p.ko.length <= t.length + 6).sort((a, b) => Math.abs(a.ko.length - t.length) - Math.abs(b.ko.length - t.length)).slice(0, 2).map(p => ({ from: p.ko, en: p.en }));
+}
+/** 글 속의 한글 낱말 하나를 영어로 바꿔 넣습니다. 낱말에 붙은 조사도 함께 바꿉니다. 글에 없으면 글 전체를 바꿉니다. */
+export function putWord(text: string, ko: string, en: string): string {
+  // 영어 문장 속이면 앞의 전치사를 떼고, 바로 앞에 my·the·a가 있으면 겹치는 말도 뗍니다.
+  const t = String(text || ''), rx = new RegExp(ko.trim().split(/\s+/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*') + '[가-힣]*');
+  return (rx.test(t) ? t.replace(rx, (_m: string, at: number) => {
+    const before = t.slice(0, at); let e = en;
+    if (/[A-Za-z][^가-힣]*$/.test(before)) e = e.replace(/^(?:with|at|in|on|by|to|for|from) (?=\S+ |\S+$)/, '');
+    if (/\b(?:my|the|a|an|our|his|her|this|that)\s*$/i.test(before)) e = e.replace(/^(?:my|the|an?|our) /, '');
+    return ` ${e} `;
+  }) : en).replace(/\s+/g, ' ').replace(/ ([.,!?])/g, '$1').trim();
+}

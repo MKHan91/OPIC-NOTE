@@ -10,6 +10,8 @@ import { ASK_AT } from '../src/answers/askmap';
 import { linesFor, sentenceOf, hintsFor, LINKERS, FILLERS, pairIdx, linksUsed, HANGUL } from '../src/answers/expand';
 import { splitSentences, marksIn } from '../src/answers/core';
 import { SHORT, leadOf } from '../src/answers/short';
+import { stepsOf, joinsOf, kindOf, ASKS, KIND, whyOf } from '../src/answers/ask';
+import { phraseHints, putWord } from '../src/answers/fit';
 import { JOINS, GROW, growLines, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
 import { KO } from '../src/answers/ko';
 import { FIT, fitLines, koParts, normFit } from '../src/answers/fit';
@@ -190,7 +192,8 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
     }
   });
   const joinCases: [string, number, string, string][] = [
-    ['exp', 1, 'I decided to see a movie.', 'So I decided to see a movie.'],
+    ['exp', 1, 'I was watching a movie.', 'At that time, I was watching a movie.'],
+    ['exp', 1, 'At that time, I was tired.', 'At that time, I was tired.'],
     ['exp', 2, 'The screen went black.', 'But then, the screen went black.'],
     ['compare', 1, 'These days, I book seats online.', 'These days, I book seats online.'],
     ['compare', 2, 'Technology has developed fast.', "I think that's mainly because technology has developed fast."],
@@ -198,7 +201,7 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
     ['intro', 0, "Hi, I'm Minsu.", "Hi, I'm Minsu."],
     ['exp', 4, 'Jeju is still my favorite place.', 'Looking back, Jeju is still my favorite place.'],
   ];
-  joinCases.forEach(([f, i, t, want]) => { const got = joinText(defaultJoin(f, i, t), t); if (got !== want) problems.push(`잇기 표본: ${got} (기대: ${want})`); });
+  joinCases.forEach(([f, i, t, want]) => { const got = joinText(defaultJoin((JOINS[f] || [])[i] || [''], t), t); if (got !== want) problems.push(`잇기 표본: ${got} (기대: ${want})`); });
   const lt = marksIn('We bought popcorn, and then we found our seats, so it was fun.', [0, 1]).filter(m => m.k === 'lt').length;
   if (lt !== 2) problems.push(`오늘의 이어 주는 말 표시: ${lt}개(기대 2개)`);
   console.log(`만드는 길: 짧게 ${nShort}문장(평균 ${(wShort / Math.max(1, nShort)).toFixed(1)}단어, 최대 ${maxShort}) · 길게 문단마다 평균 +${(wLong / Math.max(1, nShort)).toFixed(1)}단어, 붙인 살을 찾은 문단 ${grew}개 · 잇는 말 ${jLink}곳, 뼈대 시작 말 ${jSign}곳 · 예전 틀 ${tpl}개 · 잇기 표본 ${joinCases.length}개 확인`);
@@ -252,6 +255,38 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
   if (nf.length !== 2 || nf[0].e !== 'I noticed it when {x|언제|I got home}.' || nf[0].k !== '{집에 왔을} 때 알아챘어요.' || nf[1].e !== 'I felt {x|기분|cold}.') problems.push('AI 틀 다듬기 표본이 다름: ' + JSON.stringify(nf));
   console.log(`살 붙이기 틀(질문·칸마다): ${nAll}개, 예를 넣으면 평균 ${(lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1)}단어`);
   console.log(`④ 한국어 뜻: 문단 ${nKo}개(평균 ${Math.round(cKo / Math.max(1, nKo))}자) · 살 붙이기 틀 ${nTpl}개`);
+}
+// 질문마다 맞는 순서: 모든 질문에 칸 수만큼, 칸 이름이 한 질문 안에서 겹치지 않고, 안내 질문은 물음, 한글 예시는 셋씩, 시작 말과 잇는 말이 어긋나지 않는지.
+{
+  let nEx = 0; const kinds: Record<string, number> = {}, names = new Set<string>();
+  const OK_LATIN = /\b(?:SNS|TV|CD|PT|PC)\b/g;
+  seen.forEach((q, qk) => {
+    const row = ASKS[qk], n = FRAMES[q.frame].steps.length;
+    if (!row) { problems.push(`${qk}: 맞춤 순서 없음`); return; }
+    if (row.length !== n + 1) problems.push(`${qk}: 맞춤 칸 ${row.length - 1}개인데 뼈대는 ${n}칸`);
+    if (q.frame === 'exp' ? !KIND[row[0]] : row[0] !== q.frame) problems.push(`${qk}: 종류 ${row[0]}가 유형 ${q.frame}과 다름`);
+    if (q.frame === 'exp') kinds[row[0]] = (kinds[row[0]] || 0) + 1;
+    if (!whyOf(q)) problems.push(`${qk}: 이 순서인 까닭 없음`);
+    const S = stepsOf(q);
+    if (new Set(S.map(x => x.name)).size !== S.length) problems.push(`${qk}: 칸 이름이 겹침`);
+    S.forEach((x, i) => {
+      const at = `${qk} ${i + 1}번 칸`; names.add(x.name);
+      if (row[i + 1] && row[i + 1].split('|').length !== 5) problems.push(`${at}: 항목 ${row[i + 1].split('|').length}개(기대 5개)`);
+      if (!x.name || x.name.length > 14) problems.push(`${at}: 칸 이름 길이 → ${x.name}`);
+      if (!/[?.)]$/.test(x.ask)) problems.push(`${at}: 안내 질문이 문장부호로 끝나지 않음 → ${x.ask}`);
+      if (x.ex.length !== 3 || new Set(x.ex).size !== 3) problems.push(`${at}: 예시가 셋이 아님`);
+      x.ex.forEach(e => { nEx++; if (e.length > 34) problems.push(`${at}: 예시가 김(${e.length}자) → ${e}`); if (/[A-Za-z]{2,}/.test((e + x.ask + x.name).replace(OK_LATIN, ''))) problems.push(`${at}: 예시에 영어 → ${e}`); });
+      if (HANGUL.test(x.start)) problems.push(`${at}: 시작 말에 한글`);
+      const J = joinsOf(q, i); if (new Set(J).size !== J.length || J.length < 2) problems.push(`${at}: 잇는 말 선택지 → ${J.join('/')}`);
+    });
+  });
+  Object.keys(ASKS).forEach(k => { if (!seen.has(k)) problems.push(`${k}: 질문 없는 맞춤 순서`); });
+  Object.keys(KIND).forEach(k => { if (KIND[k].steps.length !== 5 || KIND[k].joins.length !== 5) problems.push(`경험 종류 ${k}: 다섯 칸이 아님`); });
+  if (kindOf({ frame: 'desc', qk: 'c1-mon1' }) || kindOf({ frame: 'exp' }) !== 'trouble') problems.push('경험 종류 기본값이 다름');
+  const pw = [putWord('친구랑 갔어요', '친구', 'my friend'), putWord('I met 친구.', '친구', 'my friend'), putWord('없는 말', '바다', 'the sea')].join('|');
+  if (pw !== 'my friend 갔어요|I met my friend.|the sea') problems.push('낱말 바꿔 넣기 표본이 다름: ' + pw);
+  if (!phraseHints('회사 근처').length || phraseHints('친구').length) problems.push('비슷한 예 찾기 표본이 다름');
+  console.log(`맞춤 순서: 질문 ${Object.keys(ASKS).length}개 · 칸 이름 ${names.size}가지 · 한글 예시 ${nEx}개 · 과거 경험 종류 ${Object.keys(kinds).map(k => `${KIND[k].ko} ${kinds[k]}`).join(', ')}`);
 }
 if (process.argv.includes('--review')) {
   console.log('\n===== 대체 표현이 들어간 문장 표본(뒤따르는 말이 다른 경우별) =====');

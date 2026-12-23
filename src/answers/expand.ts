@@ -479,11 +479,13 @@ export interface Hint { from: string; en: string }
  * 칸의 종류를 모를 때 쓰므로, 말마다 가장 두루 쓰는 꼴(무엇·하는 일·어디·누구·언제 순)을 고릅니다.
  */
 const WORD_KINDS = ['what', 'act', 'where', 'who', 'person', 'when', 'pastWhen', 'freq', 'feelP', 'feelWas', 'people', 'issue', 'why', 'whyP', 'opinion'];
-export function koWords(text: string): Hint[] {
+/** 영어 문장 속에 섞인 낱말이면 전치사 없는 꼴(person, what)을 먼저 고릅니다. */
+const INLINE_KINDS = ['person', 'what', 'people', 'act', 'where', 'who', 'when', 'feelP', 'issue', 'why', 'whyP'];
+export function koWords(text: string, inline = false): Hint[] {
   const t = String(text || '').slice(0, 400);
   if (!HANGUL.test(t)) return [];
   const out: Hint[] = [], seenG = new Set<string>(), seenEn = new Set<string>();
-  const pick = (f: Record<string, string>) => { for (const k of WORD_KINDS) if (f[k]) return f[k]; const v = Object.keys(f).map(k => f[k]).filter(Boolean); return v[0] || ''; };
+  const pick = (f: Record<string, string>) => { for (const k of inline ? INLINE_KINDS : WORD_KINDS) if (f[k]) return f[k]; const v = Object.keys(f).map(k => f[k]).filter(Boolean); return v[0] || ''; };
   const add = (from: string, en: string) => { const e = String(en || '').split(' / ')[0]; if (out.length < 3 && e && !seenEn.has(e)) { seenEn.add(e); out.push({ from: from.replace(/\s+/g, ' ').trim().slice(0, 14), en: e }); } };
   dynamic(t).forEach(d => { if (!seenG.has(d.g)) { seenG.add(d.g); add(d.from, pick(d.f)); } });
   for (const [re, f, g] of GL) {

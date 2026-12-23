@@ -5,7 +5,7 @@ import {varyQuestion} from './answers/variants';
 export const FRAMES: any={
  desc:{ko:'묘사',steps:[['한 문장 요약',"Well, when it comes to ..., I'd say ..."],['특징 2~3개','First of all, ... On top of that, ...'],['좋아하는 이유','What I like most is ... because ...'],['마무리',"So that's why ..."]]},
  routine:{ko:'습관·루틴',steps:[['빈도와 시간','I usually ... about twice a week, mostly ...'],['순서','First, ... After that, ... Then ...'],['예외나 변화',"But when I'm busy, ..."],['느낌','It really helps me ...']]},
- exp:{ko:'과거 경험',steps:[['배경','It was about ... ago, and I was ...ing ...'],['사건','So I decided to ...'],['문제','But then, something unexpected happened.'],['해결','Luckily, ... So I ended up ...ing'],['느낀 점','Looking back, ...']]},
+ exp:{ko:'과거 경험',steps:[['배경','It was about ... ago, and I was ...ing ...'],['그때 상황','At that time, I was ...'],['문제','But then, something unexpected happened.'],['해결','Luckily, ... So I ended up ...ing'],['느낀 점','Looking back, ...']]},
  compare:{ko:'비교·변화',steps:[['과거','When I was young, I used to ...'],['현재','But these days, ...'],['변화의 이유',"I think that's mainly because ..."],['내 생각','Personally, I prefer ...']]},
  issue:{ko:'이슈',steps:[['이슈 소개','One issue people often talk about is ...'],['원인','This is happening because ...'],['영향','As a result, ...'],['내 의견과 사례','In my opinion, ... For example, ...']]},
  rp11:{ko:'롤플레이 11번 · 질문하기',steps:[['인사와 상황',"Hi, I'm calling to ask about ..."],['질문 3~4개','Could you tell me ...? I was wondering if ... What about ...?'],['마무리',"That's all I wanted to know. Thanks for your help."]]},

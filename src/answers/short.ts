@@ -118,7 +118,7 @@ export const SHORT: Record<string, string[]> = {
 };
 
 /** 문단 맨 앞의 잇는 말(칸과 칸을 잇는 말): So, But then, Luckily, Looking back, In the end, That's why … */
-const LEAD_RX = /^(?:(?:(?:and|but|so)\s+)?(?:then|luckily|fortunately|thankfully|looking back|when i look back|thinking back|in the end|finally|at first|after that|afterwards|first of all|first|to begin with|on top of that|in addition|also|plus|besides|honestly|to be honest|personally|in my opinion|as a result|because of this|for example|for instance|on the other hand|however|anyway|well|of course|actually|as for me|in the past|these days|nowadays|again)\s*,\s*|(?:so|but|and)\s*,?\s+(?=[A-Za-z])|(?:so\s+)?(?:that'?s why|this is why)\s+|since then,?\s+|one day,?\s+|then,?\s+|i mean,?\s+)/i;
+const LEAD_RX = /^(?:(?:(?:and|but|so)\s+)?(?:then|luckily|fortunately|thankfully|looking back|when i look back|thinking back|in the end|finally|at first|after that|afterwards|first of all|first|to begin with|on top of that|in addition|also|plus|besides|honestly|to be honest|personally|in my opinion|as a result|because of this|for example|for instance|on the other hand|however|anyway|well|of course|actually|as for me|in the past|these days|nowadays|again|at that time)\s*,\s*|(?:so|but|and)\s*,?\s+(?=[A-Za-z])|(?:so\s+)?(?:that'?s why|this is why)\s+|since then,?\s+|one day,?\s+|then,?\s+|i mean,?\s+)/i;
 /**
  * 문단 첫머리의 잇는 말을 떼어 냅니다. 둘이 겹쳐 있으면(But then, luckily …) 이어서 뗍니다.
  * lead는 원문 그대로, rest는 나머지입니다.
