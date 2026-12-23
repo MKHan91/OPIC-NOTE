@@ -62,8 +62,8 @@ export const JOINS: Record<string, string[][]> = {
   intro: [['Hi,', 'Well,', ''], ["I'd say", 'Also,', ''], ['In my free time,', 'Also,', ''], ['Anyway,', 'So', '']],
 };
 
-/* ---------- ④ 살 붙이기 문장 틀: 칸마다 한두 개 ({종류|한국어 안내|영어 예}) ----------
- * 종류가 키워드 사전(expand.ts)에 있으면 그 칸의 한글 키워드에서 찾은 영어를 힌트로 보여 줍니다.
+/* ---------- ④ 살 붙이기: 예전의 답변 유형별 틀 ----------
+ * 지금은 질문·칸마다 쓴 틀(fit.ts)을 씁니다. 이 표는 예전 버전에서 채우다 만 레슨의 문장을 되살려 옮길 때만 씁니다.
  */
 export const GROW: Record<string, [string, string][][]> = {
   exp: [
@@ -121,83 +121,8 @@ export const GROW: Record<string, [string, string][][]> = {
     [['바라는 것', 'Someday, I hope to {goal|바라는 것|travel abroad more often}.']],
   ],
 };
-/**
- * 살 붙이기 틀의 한국어 뜻(예를 넣은 문장). GROW와 같은 자리에 하나씩 둡니다.
- * {종류|한국어 예}는 영어 틀의 같은 종류 빈칸과 짝이라, 화면에서 같은 번호(①, ②)를 붙여 보여 줍니다.
- */
-export const GROW_KO: Record<string, string[][]> = {
-  exp: [
-    ['저는 {who|친한 친구와} {where|영화관에} 있었어요.', '그때 저는 {feelP|정말 피곤한} 상태였어요.'],
-    ['{why|좀 쉬고 싶어서} 그렇게 했어요.', '그다음에 우리는 {act|팝콘을 좀 샀어요}.'],
-    ['솔직히 저는 {feelP|정말 당황스러웠어요}.', '그러니까, {why|전기가 나간 거예요}.'],
-    ['{helper|친절한 직원} 덕분이었어요.', '그래서 결국 우리는 {act|영화를 끝까지 봤어요}.'],
-    ['솔직히 {feelWas|잊지 못할 경험}이었어요.', '그 뒤로 저는 항상 {actP|후기부터 확인해요}.'],
-  ],
-  desc: [
-    ['좋아한 지 {dur|5년쯤} 됐어요.', '보통 {who|친한 친구와} 즐겨요.'],
-    ['게다가 {feat|강이 아주 잘 보이는 경치}도 있어요.', '예를 들어, {ex|지난번에 본 건 결말이 충격적이었어요}.'],
-    ['{whyP|스트레스를 푸는 데 도움이 돼서} 좋아요.', '덕분에 {feelP|아주 편안한} 기분이 들어요.'],
-    ['{freq|거의 주말마다} 즐겨요.', '저에게 그건 {feelWas|삶의 큰 부분}이에요.'],
-  ],
-  routine: [
-    ['보통 {where|집 근처 공원에서} {who|우리 개와} 해요.', '주로 {time|퇴근 후}에 해요.'],
-    ['그다음에 저는 {actP|커피를 한 잔 사요}.', '보통 {dur|한 시간쯤} 걸려요.'],
-    ['{whyP|요즘 비가 많이 오기} 때문이에요.', '그래도 {actP|집에서 스트레칭을} 하려고 해요.'],
-    ['솔직히 덕분에 {feelP|아주 편안한} 기분이 들어요.', '그러니까, {whyP|밤에 잠을 훨씬 잘 자요}.'],
-  ],
-  compare: [
-    ['그때는 {people|대부분의 사람들이} {pastAct|CD를 사곤} 했어요.', '예를 들어, {ex|표를 사려면 줄을 서야 했어요}.'],
-    ['또 요즘은 {people|대부분의 사람들이} {nowAct|집에서 스트리밍으로 영화를 봐요}.', '예전보다 훨씬 {cmp|빠르고 쉬워요}.'],
-    ['예를 들어, {ex|이제는 앱 하나로 다 할 수 있어요}.', '게다가 {whyP|사람들이 예전보다 바빠졌어요}.'],
-    ['{whyP|시간을 많이 아낄 수 있기} 때문이에요.', '하지만 솔직히 {miss|옛날의 작은 극장들}이 그리워요.'],
-  ],
-  issue: [
-    ['{where|아파트에 사는} {people|많은 가족}에게 큰 문제예요.', '{seen|거의 매일 뉴스에서} 그 이야기를 들을 수 있어요.'],
-    ['게다가 {whyP|스트리밍은 싸고 쉬워요}.', '예를 들어, {ex|요즘 영화표가 15달러나 해요}.'],
-    ['특히 {people|작은 가게 사장님들}에게 힘든 일이에요.', '이것 때문에 {people|많은 사람들이} {nowAct|그냥 집에 있어요}.'],
-    ['예를 들어, {ex|제 친구는 이제 뭐든 집에서 봐요}.', '솔직히 저는 {opinion|더 분명한 규칙이 필요하다고} 느껴요.'],
-  ],
-  rp11: [
-    ['{whenR|이번 토요일에} {plan|친구와 영화를 볼} 계획이에요.'],
-    ['그리고 {whereQ|극장이 어디에 있는지} 궁금해요.', '그리고 {costQ|표가} 얼마인가요?'],
-    ['도와주셔서 감사해요. {next|온라인으로 표를 예매}할게요.'],
-  ],
-  rp12: [
-    ['{when|어제} {act|온라인으로 표를 두 장 샀어요}.'],
-    ['{why|그날 늦게까지 일해야 하기} 때문이에요.'],
-    ['그게 안 되면 {alt|환불받을} 수 있을까요?', '아니면 {alt2|내일 다시 올} 수도 있어요.'],
-    ['다시 한번 {what|불편을 드려서} 정말 죄송해요.'],
-  ],
-  versus: [
-    ['{whyP|쉬고 싶을} 때 아주 좋아요.', '예를 들어, {ex|저는 자기 전에 발라드를 들어요}.'],
-    ['{whyP|힘이 필요할} 때 아주 좋아요.', '예를 들어, {ex|사람들은 파티에서 그 음악에 맞춰 춤을 춰요}.'],
-    ['그러니까, {whyP|하나는 마음을 가라앉혀 주고, 다른 하나는 잠을 깨워 줘요}.', '하지만 둘에게는 공통점도 하나 있어요. {same|둘 다 재미있다는 거예요}.'],
-    ['{whyP|가사에 집중할 수 있기} 때문이에요.', '그래도 저는 {actP|헬스장에서는 댄스 음악을 들어요}.'],
-  ],
-  intro: [
-    ['저는 {where|서울에서} {who|가족과} 살아요.', '이 일을 한 지 {dur|5년쯤} 됐어요.'],
-    ['평일에는 {actP|일찍 출근하고 늦게 퇴근해요}.'],
-    ['{whyP|스트레스를 푸는 데 도움이 돼서} 즐겨요.', '{freq|거의 주말마다} 해요.'],
-    ['언젠가는 {goal|해외여행을 더 자주 가고} 싶어요.'],
-  ],
-};
-/** 살 붙이기 틀 하나의 한국어 뜻을 글과 빈칸으로 나눕니다. 빈칸 번호(b)는 영어 틀에서 같은 종류 빈칸의 순서입니다. */
-export function growKo(frame: string, slot: number, li: number): (string | { b: number; t: string })[] {
-  const s = ((GROW_KO[frame] || [])[slot] || [])[li], L = growLines(frame, slot)[li];
-  if (!s || !L) return [];
-  const out: (string | { b: number; t: string })[] = [];
-  let last = 0;
-  s.replace(/\{(\w+)\|([^}]+)\}/g, (all: string, k: string, t: string, at: number) => {
-    if (at > last) out.push(s.slice(last, at));
-    out.push({ b: L.blanks.findIndex(x => x.k === k), t });
-    last = at + all.length;
-    return all;
-  });
-  if (last < s.length) out.push(s.slice(last));
-  return out;
-}
 const growCache: Record<string, ExLine[]> = {};
-/** 칸 하나의 살 붙이기 문장 틀 */
+/** (예전) 답변 유형의 칸 하나에 쓰던 살 붙이기 틀 */
 export function growLines(frame: string, slot: number): ExLine[] {
   const key = frame + ':' + slot;
   if (growCache[key]) return growCache[key];

@@ -652,3 +652,9 @@ details.mockhelp summary .bchain{flex:1 1 100%;padding-bottom:6px}
 .k2en .link,.k2e .link{margin-left:8px;min-height:32px;font-size:13.5px;vertical-align:baseline}
 .planner .k2e .en{font-family:var(--en)}
 textarea#answer[readonly],.exf input[readonly],.planner input[readonly]{opacity:.6}
+/* ④ 내 문장에 맞춰 틀 바꾸기 */
+.fitai{align-items:center;gap:6px 10px;margin:0 0 4px}
+.fitai .hint{flex:1 1 200px;margin:0}
+.fitai .link{min-height:40px}
+details.kwh{margin:0;padding:0 0 0 58px}
+details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:13.5px;line-height:32px;font-weight:600;color:var(--accent)}

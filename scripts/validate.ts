@@ -10,8 +10,9 @@ import { ASK_AT } from '../src/answers/askmap';
 import { linesFor, sentenceOf, hintsFor, LINKERS, FILLERS, pairIdx, linksUsed, HANGUL } from '../src/answers/expand';
 import { splitSentences, marksIn } from '../src/answers/core';
 import { SHORT, leadOf } from '../src/answers/short';
-import { JOINS, GROW, GROW_KO, growLines, growKo, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
+import { JOINS, GROW, growLines, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
 import { KO } from '../src/answers/ko';
+import { FIT, fitLines, koParts, normFit } from '../src/answers/fit';
 
 const seen = new Map<string, any>();
 const add = (k: string) => plan(k).qs.forEach((q: any) => seen.set(q.qk, q));
@@ -200,7 +201,7 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
   joinCases.forEach(([f, i, t, want]) => { const got = joinText(defaultJoin(f, i, t), t); if (got !== want) problems.push(`잇기 표본: ${got} (기대: ${want})`); });
   const lt = marksIn('We bought popcorn, and then we found our seats, so it was fun.', [0, 1]).filter(m => m.k === 'lt').length;
   if (lt !== 2) problems.push(`오늘의 이어 주는 말 표시: ${lt}개(기대 2개)`);
-  console.log(`만드는 길: 짧게 ${nShort}문장(평균 ${(wShort / Math.max(1, nShort)).toFixed(1)}단어, 최대 ${maxShort}) · 길게 문단마다 평균 +${(wLong / Math.max(1, nShort)).toFixed(1)}단어, 붙인 살을 찾은 문단 ${grew}개 · 잇는 말 ${jLink}곳, 뼈대 시작 말 ${jSign}곳 · 살 붙이기 틀 ${tpl}개 · 잇기 표본 ${joinCases.length}개 확인`);
+  console.log(`만드는 길: 짧게 ${nShort}문장(평균 ${(wShort / Math.max(1, nShort)).toFixed(1)}단어, 최대 ${maxShort}) · 길게 문단마다 평균 +${(wLong / Math.max(1, nShort)).toFixed(1)}단어, 붙인 살을 찾은 문단 ${grew}개 · 잇는 말 ${jLink}곳, 뼈대 시작 말 ${jSign}곳 · 예전 틀 ${tpl}개 · 잇기 표본 ${joinCases.length}개 확인`);
 }
 // ④ 다시 길게의 한국어 뜻: 문단과 1:1, 한글로 쓴 문장, 영어 낱말이 섞이지 않았는지.
 // 살 붙이기 틀의 한국어 뜻: 틀과 같은 자리에 하나씩, 영어 틀의 빈칸 종류가 한 번씩 모두 들어 있는지.
@@ -219,23 +220,37 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
     });
   });
   Object.keys(KO).forEach(k => { if (!ANSWERS[k]) problems.push(`${k}: 답안 없는 한국어 뜻`); });
-  Object.keys(GROW).forEach(f => {
-    const ko = GROW_KO[f];
-    if (!ko || ko.length !== GROW[f].length) { problems.push(`살 붙이기 한국어 뜻(${f}): 칸 수가 다름`); return; }
-    GROW[f].forEach((lines, slot) => {
-      if (!ko[slot] || ko[slot].length !== lines.length) { problems.push(`살 붙이기 한국어 뜻(${f} 칸 ${slot}): 틀 수가 다름`); return; }
-      growLines(f, slot).forEach((L, li) => {
-        nTpl++;
-        const keys = (ko[slot][li].match(/\{(\w+)\|/g) || []).map(m => m.slice(1, -1));
-        const want = L.blanks.map(b => b.k);
-        if (keys.length !== want.length || want.some(w => keys.filter(x => x === w).length !== 1)) problems.push(`살 붙이기 한국어 뜻(${f} 칸 ${slot} 틀 ${li}): 빈칸 ${want.join(',')} ↔ ${keys.join(',')}`);
-        const parts = growKo(f, slot, li);
-        if (parts.some(p => typeof p !== 'string' && p.b < 0)) problems.push(`살 붙이기 한국어 뜻(${f} 칸 ${slot} 틀 ${li}): 번호를 못 찾은 빈칸`);
-        if (/[A-Za-z]{2,}/.test(ko[slot][li].replace(/\{\w+\|/g, '').replace(OK_LATIN, ''))) problems.push(`살 붙이기 한국어 뜻(${f} 칸 ${slot} 틀 ${li}): 영어가 섞임`);
+  // 질문·칸마다의 살 붙이기 틀: 칸 수가 추천 답변과 같고, 틀마다 빈칸 하나, 한국어 뜻의 빈칸도 하나, 고정된 말로 시작.
+  let nAll = 0; const lens: number[] = [];
+  Object.keys(ANSWERS).forEach(qk => {
+    const f = FIT[qk];
+    if (!f) { problems.push(`${qk}: 살 붙이기 틀 없음`); return; }
+    if (f.length !== ANSWERS[qk].length) problems.push(`${qk}: 살 붙이기 ${f.length}칸인데 답안은 ${ANSWERS[qk].length}칸`);
+    f.forEach((lines, slot) => {
+      const at = `${qk} ${slot + 1}번 칸`, sh = (SHORT[qk] || [])[slot] || '';
+      if (lines.length < 1 || lines.length > 2) problems.push(`${at}: 틀이 ${lines.length}개`);
+      const seen = new Set<string>();
+      fitLines(qk, slot).forEach((L, li) => {
+        nTpl++; nAll++;
+        const full = sentenceOf(L, L.blanks.map(b => b.ex)), w = full.split(/\s+/).length; lens.push(w);
+        if (L.blanks.length !== 1) problems.push(`${at} 틀 ${li + 1}: 빈칸 ${L.blanks.length}개`);
+        if (typeof L.parts[0] !== 'string' || !String(L.parts[0]).trim()) problems.push(`${at} 틀 ${li + 1}: 빈칸으로 시작`);
+        if (!/[.?!]$/.test(full) || / [,.?!]|  /.test(full) || /[{}|]/.test(full)) problems.push(`${at} 틀 ${li + 1}: 문장 꼴 → ${full}`);
+        if (w > 18) problems.push(`${at} 틀 ${li + 1}: ${w}단어로 김 → ${full}`);
+        if (HANGUL.test(full) || !HANGUL.test(L.blanks[0] ? L.blanks[0].cue : '') || !HANGUL.test(L.cat)) problems.push(`${at} 틀 ${li + 1}: 언어가 섞임`);
+        if (koParts(L.ko).filter(p => typeof p !== 'string').length !== 1 || !/[.?!]$/.test(L.ko)) problems.push(`${at} 틀 ${li + 1}: 한국어 뜻 꼴 → ${L.ko}`);
+        if (/[A-Za-z]{2,}/.test(L.ko.replace(OK_LATIN, ''))) problems.push(`${at} 틀 ${li + 1}: 한국어 뜻에 영어 → ${L.ko}`);
+        if (seen.has(L.cat)) problems.push(`${at}: 이름이 같은 틀 둘(${L.cat})`); seen.add(L.cat);
+        const norm = (t: string) => t.toLowerCase().replace(/[^a-z ]/g, '');
+        if (norm(full) === norm(sh)) problems.push(`${at} 틀 ${li + 1}: 짧은 문장과 같은 말`);
       });
     });
   });
-  Object.keys(GROW_KO).forEach(f => { if (!GROW[f]) problems.push(`살 붙이기 한국어 뜻(${f}): 영어 틀 없음`); });
+  Object.keys(FIT).forEach(k => { if (!ANSWERS[k]) problems.push(`${k}: 답안 없는 살 붙이기 틀`); });
+  // AI가 돌려준 틀 다듬기 표본
+  const nf = normFit({ frames: [{ label: '때', en: 'I noticed it when [ ].', cue: '언제', ex: 'I got home.', ko: '[집에 왔을] 때 알아챘어요.' }, { label: '느낌', en: 'I felt ___', cue: '기분', ex: 'cold', ko: '[추웠어요].' }, { en: '[ ] was cold.', ex: 'It' }, { en: 'No blank here.', ex: 'x' }, { en: 'I was [ ] and [ ].', ex: 'x' }, { en: 'I was [ ].', ex: '추운' }] });
+  if (nf.length !== 2 || nf[0].e !== 'I noticed it when {x|언제|I got home}.' || nf[0].k !== '{집에 왔을} 때 알아챘어요.' || nf[1].e !== 'I felt {x|기분|cold}.') problems.push('AI 틀 다듬기 표본이 다름: ' + JSON.stringify(nf));
+  console.log(`살 붙이기 틀(질문·칸마다): ${nAll}개, 예를 넣으면 평균 ${(lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1)}단어`);
   console.log(`④ 한국어 뜻: 문단 ${nKo}개(평균 ${Math.round(cKo / Math.max(1, nKo))}자) · 살 붙이기 틀 ${nTpl}개`);
 }
 if (process.argv.includes('--review')) {

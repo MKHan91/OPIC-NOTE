@@ -24,7 +24,7 @@ export const SHORT: Record<string, string[]> = {
   'c2-tue2': ['I was jogging in the park last spring.', 'I was running along the river.', 'I fell and hurt my knee.', "The dog's owner helped me.", "I was relieved it wasn't serious."],
   'c2-fri1': ['Parks used to be very simple.', 'These days, parks are bigger and nicer.', 'People care more about their health.', "I'm happy about these changes."],
   'c2-fri2': ['Air pollution is a big issue.', 'There are too many cars and factories.', 'People check the air quality first.', "It's a serious problem."],
-  'c2-a1': ['My country has four seasons.', 'Each season is very different.', 'I like fall the best.', 'I go outside a lot in October.'],
+  'c2-a1': ['My country has four seasons.', 'Spring is warm, and summer is hot.', 'I like fall the best.', 'I go outside a lot in October.'],
   'c2-a2': ['We planned a camping trip two summers ago.', 'We were ready to leave.', 'A big typhoon came.', 'We canceled the trip.', 'It was actually a fun night.'],
   'c2-rp11': ["I'm calling to plan our park trip.", 'Which day is better for you?', 'Let me know what you think.'],
   'c2-rp12': ["There's a problem with our plan today.", "I'm sorry, but I can't go to the park.", 'How about meeting tomorrow?', 'Which option works best for you?'],
