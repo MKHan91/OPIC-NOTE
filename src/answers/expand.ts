@@ -474,6 +474,28 @@ const GL: Entry[] = [
 
 export interface Hint { from: string; en: string }
 /** 키워드에서 이 빈칸(종류)에 쓸 만한 영어를 최대 두 개 찾습니다. */
+/**
+ * 영어 칸에 섞어 적은 한글에서 사전에 있는 말을 찾아 영어 표현을 셋까지 돌려줍니다(Claude 밖에서 보여 주는 힌트).
+ * 칸의 종류를 모를 때 쓰므로, 말마다 가장 두루 쓰는 꼴(무엇·하는 일·어디·누구·언제 순)을 고릅니다.
+ */
+const WORD_KINDS = ['what', 'act', 'where', 'who', 'person', 'when', 'pastWhen', 'freq', 'feelP', 'feelWas', 'people', 'issue', 'why', 'whyP', 'opinion'];
+export function koWords(text: string): Hint[] {
+  const t = String(text || '').slice(0, 400);
+  if (!HANGUL.test(t)) return [];
+  const out: Hint[] = [], seenG = new Set<string>(), seenEn = new Set<string>();
+  const pick = (f: Record<string, string>) => { for (const k of WORD_KINDS) if (f[k]) return f[k]; const v = Object.keys(f).map(k => f[k]).filter(Boolean); return v[0] || ''; };
+  const add = (from: string, en: string) => { const e = String(en || '').split(' / ')[0]; if (out.length < 3 && e && !seenEn.has(e)) { seenEn.add(e); out.push({ from: from.replace(/\s+/g, ' ').trim().slice(0, 14), en: e }); } };
+  dynamic(t).forEach(d => { if (!seenG.has(d.g)) { seenG.add(d.g); add(d.from, pick(d.f)); } });
+  for (const [re, f, g] of GL) {
+    if (out.length >= 3) break;
+    if (g && seenG.has(g)) continue;
+    const m = re.exec(t);
+    if (!m) continue;
+    if (g) seenG.add(g);
+    add(m[0], pick(f));
+  }
+  return out;
+}
 export function hintsFor(kw: string, kind: string): Hint[] {
   const t = String(kw || '').slice(0, 200);
   if (!t.trim()) return [];

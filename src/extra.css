@@ -638,3 +638,17 @@ details.mockhelp summary .bchain{flex:1 1 100%;padding-bottom:6px}
 .hintrow>.hint{flex:1 1 210px;margin:0}
 .ghrow>.chips,.hintrow>.chips{margin:0;flex:none}
 .chips button.kochip{min-height:32px}
+/* 실전: 영어가 막히는 말은 한글로 적고 영어로 바꾸기 */
+.exw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.exw .btn.sm{min-height:40px;padding:6px 12px;font-size:14px;font-weight:600}
+.exw .status{font-weight:400}
+#answw,#answer~.k2en{margin-top:6px}
+.kd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:400;color:var(--ink)}
+.kd:empty{display:none}
+.kdl{font:600 11px/1.6 var(--ui);padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
+.kdw{font-size:14px}
+.kdpick{min-height:40px;font-weight:400 !important;text-align:left}
+.k2en{margin:2px 0 0;padding:6px 10px;border-radius:10px;background:var(--bg);font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.k2en .link,.k2e .link{margin-left:8px;min-height:32px;font-size:13.5px;vertical-align:baseline}
+.planner .k2e .en{font-family:var(--en)}
+textarea#answer[readonly],.exf input[readonly],.planner input[readonly]{opacity:.6}
