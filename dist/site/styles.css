@@ -697,8 +697,8 @@ mark.jn:not(.mask){font-weight:700;color:var(--accent)}
 .jlist .jn{font-size:15px}
 /* ③ 칸마다 짧게 */
 .shortin .kmemo{margin:0;color:var(--ink);font-size:14px}
-.shortin input{min-height:48px;font:400 17px/1.4 var(--en)}
-.shortin input[aria-invalid="true"]{border-color:var(--rec);border-width:2px}
+.shortin textarea{overflow:hidden;min-height:48px;font:400 17px/1.4 var(--en)}
+.shortin textarea[aria-invalid="true"]{border-color:var(--rec);border-width:2px}
 .shortin .exe{flex:none}
 .k2el{display:inline-block;margin-right:6px;font:600 11px/1.6 var(--ui);padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent);vertical-align:2px}
 .shex{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
@@ -824,10 +824,10 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .kohow b{color:var(--ink);font-weight:600}
 .kinp{position:relative;display:block}
 .planner .kinp{margin-top:4px}
-.planner .kinp input{margin-top:0;min-height:48px}
+.planner .kinp input,.planner .kinp textarea{margin-top:0;min-height:48px}
 .kinp input::placeholder{font-family:var(--ui);font-size:15px;color:var(--muted);opacity:1}
-.kinp.ko input,.kinp.busy input{padding-right:104px;border-color:var(--accent);border-width:2px}
-.kinp.busy input{padding-right:128px}
+.kinp.ko input,.kinp.busy input,.kinp.ko textarea,.kinp.busy textarea{padding-right:104px;border-color:var(--accent);border-width:2px}
+.kinp.busy input,.kinp.busy textarea{padding-right:128px}
 .kgo{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:600 14.5px/1 var(--ui);cursor:pointer;touch-action:manipulation}
 :root[data-theme="dark"] .kgo{color:#0E121A}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kgo{color:#0E121A}}
@@ -836,7 +836,7 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .kinp.busy .kgo{background:var(--surface);color:var(--ink) !important;box-shadow:inset 0 0 0 1px var(--line);font-weight:400}
 .kspin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:kspin .8s linear infinite}
 @keyframes kspin{to{transform:rotate(360deg)}}
-.kinp.kdone input{animation:kswap .9s ease-out}
+.kinp.kdone input,.kinp.kdone textarea{animation:kswap .9s ease-out}
 @keyframes kswap{0%{background:color-mix(in srgb,var(--good) 28%,var(--bg))}100%{background:var(--bg)}}
 .kfix{margin-top:6px;font-weight:400;color:var(--ink)}
 .kfix:has(.kd:empty){margin:0}
@@ -849,6 +849,7 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .kalt{min-height:40px;font-weight:400 !important;text-align:left}
 .k2acts{display:flex;flex-wrap:wrap;gap:4px 14px}
 .k2acts .link{margin-left:0 !important;min-height:36px}
-@media (prefers-reduced-motion:reduce){.kspin{animation-duration:2.4s}.kinp.kdone input{animation:none}}
+@media (prefers-reduced-motion:reduce){.kspin{animation-duration:2.4s}.kinp.kdone input,.kinp.kdone textarea{animation:none}}
 .pbody{position:relative}
 .exf .kinp+.exrow{margin-top:4px}
+.nb{white-space:nowrap}
