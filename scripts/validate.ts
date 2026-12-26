@@ -14,6 +14,7 @@ import { stepsOf, joinsOf, kindOf, ASKS, KIND, whyOf } from '../src/answers/ask'
 import { phraseHints, putWord } from '../src/answers/fit';
 import { JOINS, GROW, growLines, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
 import { KO } from '../src/answers/ko';
+import { units, itemsOf, itemOf, pairsOf, buildSession, buildReview, prepEx, rngOf, chunksOf, wordsOf, norm, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, stagesDone, SHORT_KO, GAPS, type RvMap } from '../src/quiz';
 import { FIT, fitLines, koParts, normFit } from '../src/answers/fit';
 
 const seen = new Map<string, any>();
@@ -287,6 +288,79 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
   if (pw !== 'my friend 갔어요|I met my friend.|the sea') problems.push('낱말 바꿔 넣기 표본이 다름: ' + pw);
   if (!phraseHints('회사 근처').length || phraseHints('친구').length) problems.push('비슷한 예 찾기 표본이 다름');
   console.log(`맞춤 순서: 질문 ${Object.keys(ASKS).length}개 · 칸 이름 ${names.size}가지 · 한글 예시 ${nEx}개 · 과거 경험 종류 ${Object.keys(kinds).map(k => `${KIND[k].ko} ${kinds[k]}`).join(', ')}`);
+}
+// 5분 퀴즈: 한국어 뜻이 짧은 문장과 1:1인지, 모든 단계의 퀴즈가 풀 수 있게 만들어지는지, 채점과 복습 간격.
+{
+  const U = units(); let nEx = 0, nKo = 0; const types: Record<string, number> = {};
+  if (U.length !== seen.size || new Set(U.map(u => u.qk)).size !== U.length) problems.push(`퀴즈 단계 ${U.length}개(질문 ${seen.size}개)`);
+  Object.keys(SHORT).forEach(qk => {
+    const K = SHORT_KO[qk] || [];
+    if (K.length !== SHORT[qk].length) { problems.push(`${qk}: 짧은 문장 ${SHORT[qk].length}개인데 한국어 뜻 ${K.length}개`); return; }
+    if (new Set(K).size !== K.length) problems.push(`${qk}: 한국어 뜻이 겹침`);
+    K.forEach((k, i) => { nKo++; if (!HANGUL.test(k) || !/[.?]$/.test(k) || k.length > 44 || /[A-Za-z]{2,}/.test(k.replace(/\bTV\b/g, ''))) problems.push(`${qk} ${i + 1}: 한국어 뜻 꼴 → ${k}`); });
+  });
+  Object.keys(SHORT_KO).forEach(qk => { if (!SHORT[qk]) problems.push(`${qk}: 짧은 문장 없는 한국어 뜻`); });
+  const okTile = (t: string) => /^[A-Za-z0-9'$%-]+( [A-Za-z0-9'$%-]+)*$/.test(t);
+  U.forEach((u, ui) => {
+    const I = itemsOf(u.qk), all = I.s.concat(I.j, ...I.f);
+    if (I.s.length !== u.n || I.s.length < 3) problems.push(`${u.qk}: 퀴즈 문장 ${I.s.length}개`);
+    if (I.f.some(x => !x.length)) problems.push(`${u.qk}: 살 붙인 문장이 없는 칸`);
+    all.forEach(it => {
+      const back = itemOf(it.id); if (!back || back.en !== it.en || back.ko !== it.ko) problems.push(`${it.id}: 이름으로 다시 찾은 재료가 다름`);
+      if (!speakScore(it.en, it.en).ok || !speakScore(it.en, it.en.toLowerCase().replace(/[.,?!]/g, '')).ok) problems.push(`${it.id}: 정답을 그대로 말해도 틀림`);
+      const c = chunksOf(it.en), w = wordsOf(it.en);
+      if (c.join(' ') !== w.join(' ') || c.length > 8 || c.some(x => x.split(' ').length > 4 || !okTile(x))) problems.push(`${it.id}: 낱말 조각 → ${c.join(' | ')}`);
+    });
+    I.s.forEach(a => I.s.forEach(b => { if (a !== b && speakScore(a.en, b.en).ok) problems.push(`${u.qk}: 다른 문장을 말해도 맞음 → ${a.en} / ${b.en}`); }));
+    [0, 1].forEach(w => { const P = pairsOf(u.qk, w); if (P.length !== 4 || new Set(P.map(x => x[0])).size !== 4 || new Set(P.map(x => x[1].toLowerCase())).size !== 4) problems.push(`${u.qk}: 짝 맞추기 ${w + 1} → ${P.map(x => x.join('=')).join(' / ')}`); });
+    for (let st = 0; st < 3; st++) for (let seed = 0; seed < 3; seed++) {
+      const ses = buildSession(u.qk, st, { listen: seed !== 2, rng: rngOf(ui * 31 + st * 7 + seed) }), at = `${u.qk} ${st + 1}단계`;
+      if (ses.length < 6 || ses.length > 11) problems.push(`${at}: 문제 ${ses.length}개`);
+      if (st < 2 && ses[0].type !== 'pairs') problems.push(`${at}: 짝 맞추기로 시작하지 않음`);
+      if (st === 2 && (ses[ses.length - 1].type !== 'whole' || ses.filter(x => x.type === 'speak').length < u.n)) problems.push(`${at}: 말하기 문제가 모자람`);
+      if (seed === 2 && ses.some(x => x.type === 'lmean' || x.type === 'ltile')) problems.push(`${at}: 소리가 없는데 듣기 문제`);
+      ses.forEach((ex, k) => {
+        nEx++; types[ex.type] = (types[ex.type] || 0) + 1;
+        const P = prepEx(ex, rngOf(ui * 131 + st * 17 + seed * 5 + k)), it = ex.item;
+        if (ex.type === 'pairs') { if (!P.left || P.left.length !== 4 || P.left.some(x => (P.rightCol || []).indexOf((P.map || {})[x]) < 0)) problems.push(`${at}: 짝 문제 꼴`); return; }
+        if (ex.type === 'whole') { if (!P.lines || P.lines.length !== u.n || !P.full || P.lines.some(l => !l.ko || !l.en || !l.name)) problems.push(`${at}: 이어 말하기 꼴`); return; }
+        if (!it) { problems.push(`${at}: 재료 없는 문제`); return; }
+        if (ex.type === 'tile' || ex.type === 'ltile') {
+          const T = P.tiles || [], c = chunksOf(it.en), left = T.slice();
+          const got = c.every(x => { const i = left.indexOf(x); if (i < 0) return false; left.splice(i, 1); return true; });
+          if (!got || !tileOk(c, P.answer || '') || T.length > 10 || T.length < c.length + 1 || T.some(x => !okTile(x)) || tileOk(T.slice(0, c.length), P.answer || '')) problems.push(`${at}: 낱말 놓기 → ${T.join(' | ')} (${it.en})`);
+          if (left.some(x => norm(it.en).split(' ').indexOf(norm(x)) >= 0)) problems.push(`${at}: 헷갈리는 낱말이 정답에 있는 말 → ${left.join(', ')} (${it.en})`);
+        } else if (ex.type === 'mean' || ex.type === 'lmean') {
+          const O = P.opts || []; if (O.length !== 3 || new Set(O).size !== 3 || O[P.right as number] !== it.ko) problems.push(`${at}: 뜻 고르기 보기`);
+        } else if (ex.type === 'cloze') {
+          const O = P.opts || [], ok = new Set(joinsOf(u, it.slot));
+          if (O.length !== 3 || new Set(O).size !== 3 || O[P.right as number] !== it.conn || !it.use || !it.prev || !it.rest || O.some((o, i) => i !== P.right && ok.has(o))) problems.push(`${at}: 잇는 말 보기 → ${O.join(' / ')} (${it.conn})`);
+        } else if (ex.type === 'speak') { if (!it.ko || HANGUL.test(it.en)) problems.push(`${at}: 말하기 재료`); }
+      });
+    }
+  });
+  // 채점 표본
+  const sp = (t: string, x: string) => speakScore(t, x).ok;
+  if (!sp('I saw a movie about a month ago.', 'i saw movie about one month ago') || !sp("I'm calling to ask about this weekend's movies.", 'I am calling to ask about this weekends movies') || sp('I prefer soccer.', 'I like soccer') || sp('It happened two years ago.', '2년 전에 happened') || sp('I went to see it alone.', '') || !sp('It happened two years ago.', 'it happened 2 years ago') || sp('I jog three times a week.', 'i jog i jog three times a week and I also swim and run and walk every day in the park with my friends')) problems.push('말하기 채점 표본이 다름');
+  if (!tileOk(['I', 'saw', 'a', 'movie'], norm('I saw a movie.')) || tileOk(['I', 'a', 'saw', 'movie'], norm('I saw a movie.'))) problems.push('낱말 놓기 채점 표본이 다름');
+  // 간격 복습: 틀리면 다음 날, 맞히면 3일, 7일, 14일 뒤, 그다음엔 빠짐
+  const rv: RvMap = {}, id = 'c1-tue1|s0', d0 = '2026-12-22';
+  rvWrong(rv, id, d0); const steps = [rv[id].d];
+  let day = rv[id].d; for (let i = 0; i < 4 && rv[id]; i++) { rvRight(rv, id, day); if (rv[id]) { steps.push(rv[id].d); day = rv[id].d; } }
+  if (steps.join() !== '2026-12-23,2026-12-26,2027-01-02,2027-01-16' || rv[id] || GAPS.join() !== '1,3,7,14') problems.push('복습 간격이 다름: ' + steps.join());
+  rvWrong(rv, 'c1-tue1|s1', d0); rvWrong(rv, 'c1-tue1|s1', d0); rvWrong(rv, 'c1-tue1|j2', '2026-12-20'); rvWrong(rv, 'nope|s9', d0); rvWrong(rv, 'c1-tue1|f0.0', '2026-12-25');
+  const due = dueOf(rv, '2026-12-23');
+  if (due.map(x => x.it.id).join() !== 'c1-tue1|j2,c1-tue1|s1' || rv['c1-tue1|s1'].w !== 2 || dueOf(rv, '2026-12-20').length) problems.push('차례가 된 복습 재료가 다름: ' + due.map(x => x.it.id).join());
+  const withDue = buildSession('c1-tue1', 0, { listen: true, rng: rngOf(3), due });
+  if (withDue[0].type !== 'cloze' || !withDue[0].review || withDue.filter(x => x.review).length !== 2 || withDue.filter(x => x.item && x.item.id === 'c1-tue1|s1' && x.type === 'tile').length !== 1) problems.push('퀴즈 앞에 붙는 복습 문제가 다름');
+  if (buildReview(due, true).map(x => x.type).join() !== 'cloze,tile' || buildReview([{ it: due[1].it, box: 1 }, { it: due[1].it, box: 2 }], true).map(x => x.type).join() !== 'ltile,speak') problems.push('복습 문제 꼴이 다름');
+  // 기록 다듬기와 다음 퀴즈 고르기
+  const doc = quizDoc({ u: { 'c1-tue1': 9, x: 'a', 'c1-tue2': 1 }, rv: { a: { b: 9, d: 'bad' }, 'c1-tue1|s0': { b: 9, d: '2026-12-23', w: 0 } }, days: { '2026-12-22': [2, '5', -1], nope: [1] }, goal: 7 });
+  if (doc.u['c1-tue1'] !== 3 || doc.u.x || doc.rv.a || doc.rv['c1-tue1|s0'].b !== 3 || doc.days['2026-12-22'].join() !== '2,5,0' || doc.days.nope || doc.goal !== 3 || quizDoc(null).goal !== 1) problems.push('퀴즈 기록 다듬기가 다름');
+  const n1 = nextUp({}, '2026-12-22'), n2 = nextUp({ 'c1-tue1': 3 }, '2026-12-22'), n3 = nextUp({ 'c1-tue1': 3, 'c1-tue2': 3 }, '2026-12-22'), full: Record<string, number> = {}; U.forEach(u => { full[u.qk] = 3; });
+  const n4 = nextUp({ ...full, 's-d1': 0, 'c2-mon1': 0 }, '2026-12-22'), n5 = nextUp({ ...full, 'c2-mon1': 1 }, '2026-12-22');
+  if (!n1 || n1.qk !== 'c1-tue1' || n1.stage !== 0 || !n1.today || !n2 || n2.qk !== 'c1-tue2' || !n3 || n3.qk !== 'c1-mon1' || n3.today || !n4 || n4.qk !== 's-d1' || !n5 || n5.qk !== 'c2-mon1' || n5.stage !== 1 || nextUp(full, '2026-12-22') || stagesDone(full) !== U.length * 3) problems.push('다음 퀴즈 고르기가 다름');
+  console.log(`퀴즈: 단계 ${U.length}개 · 한국어 뜻 ${nKo}개 · 만들어 본 문제 ${nEx}개(${Object.keys(types).map(k => `${k} ${types[k]}`).join(', ')})`);
 }
 if (process.argv.includes('--review')) {
   console.log('\n===== 대체 표현이 들어간 문장 표본(뒤따르는 말이 다른 경우별) =====');

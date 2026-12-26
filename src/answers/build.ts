@@ -187,6 +187,8 @@ const LINK_USE: Record<string, string> = {
   'anyway': '이야기를 정리할 때', 'of course': '당연한 이야기를 덧붙일 때', 'after that': '그다음 일로 넘어갈 때', 'afterwards': '그다음 일로 넘어갈 때', 'again': '한 번 더 말할 때',
 };
 const normLead = (l: string) => l.toLowerCase().replace(/[,\s]+$/g, '').replace(/\s+/g, ' ').trim();
+/** 잇는 말을 언제 쓰는지(한국어 설명). 모르는 말이면 빈 문자열 */
+export const linkUse = (lead: string) => LINK_USE[normLead(lead)] || '';
 export interface Joint { text: string; len: number; kind: 'link' | 'sign' | 'none'; why: string }
 /**
  * 추천 답변 문단(뼈대 칸 하나)이 어떤 말로 앞 칸과 이어지는지.

@@ -11,6 +11,7 @@ import { fitLines, fitTpls, tplLine, koParts, normFit, phraseHints, putWord, typ
 import { LINKERS, FILLERS, linesFor, hintsFor, koWords, sentenceOf, cleanBlank, HANGUL, pairIdx, linksUsed, modeOf, MODE_TENSE } from './answers/expand';
 import { splitSentences, marksIn } from './answers/core';
 import { caps, inClaude, speech, say, sayRepeat, lastSayIssue, whenSoundOn, hush, canSpeak, initPlatform, paceInfo, paceTarget, setPaceTarget, onPace, onSayFail, onSpeech, onSoundEvent, soundIssue, sound, voiceInfo, setVoice, PACE_OPTIONS, PACE_DEFAULT } from './platform';
+import { units, unitOf, unitName, secName, STAGE_NAMES, STAGE_HINT, EX_ASK, buildSession, buildReview, prepEx, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, stagesDone, type QuizDoc, type ExType, type Unit } from './quiz';
 import { S, sync, put, del, loadCache, saveCache, queueCache, connectDb, exportData, importData, attempts, attemptsOf, mocks, profile, savedStory, selfScore, setNotifier } from './store';
 
 const view: any = $('#view');
@@ -19,6 +20,7 @@ const ui: any = {
   player: null, mock: null, mockOpen: null, open: {}, sheet: null, libC: null, libR: null, libOpen: null,
   hist: { month: null, day: null, filter: 'all', open: null }, storyMode: 'lib', editStory: null, editText: '', tagStory: null,
   weakOpen: null, memo: null, busy: null, k2en: {}, confirm: null, listening: false, backup: null,
+  quiz: null, qpath: false, pathSec: null, pathUnit: null,
 };
 let ctl: AbortController | null = null, needsRender = false, micBase = '', lastDay = today();
 
@@ -44,7 +46,10 @@ function normLevel(l: any) { l = String(l || '').toUpperCase().replace(/[^A-Z0-9
 const targetWords = (ph: any) => Math.round(ph.sec[0] * 1.8 / 10) * 10;
 function levelSeries() { return [...attempts().filter(a => a.fb).map(a => ({ at: a.at, date: a.date, lv: a.fb.level })), ...mocks().filter(m => m.result).map(m => ({ at: m.at, date: m.date, lv: m.result.overall }))].sort((a, b) => a.at - b.at); }
 function estLevel() { const s = levelSeries().slice(-5); if (!s.length) return Math.max(1, LV.indexOf(profile().level || 'IM2')); return Math.round(s.reduce((t, x) => t + LV.indexOf(x.lv), 0) / s.length); }
-function streak() { const days = new Set([...attempts().map(a => a.date), ...mocks().map(m => m.date)]); let k = today(), n = 0; if (!days.has(k)) k = addDays(k, -1); while (days.has(k)) { n++; k = addDays(k, -1); } return n; }
+function streak() { const qd = QZ().days, days = new Set([...attempts().map(a => a.date), ...mocks().map(m => m.date), ...Object.keys(qd).filter(k => qd[k][0] > 0)]); let k = today(), n = 0; if (!days.has(k)) k = addDays(k, -1); while (days.has(k)) { n++; k = addDays(k, -1); } return n; }
+/** 퀴즈 기록: 단계별 진도, 틀려서 다시 나올 문장, 날짜별 푼 횟수, 하루 목표 */
+const QZ = (): QuizDoc => quizDoc(S.meta.quiz);
+const saveQuiz = (d: QuizDoc) => put('meta', 'quiz', { ...d, at: Date.now() });
 const knownMap = (): any => (S.meta.expr && S.meta.expr.known) || {};
 /** 지금 변형 회차. 8주 과정을 한 바퀴 돌 때마다 1씩 늘어납니다(0이면 기본). */
 const curRound = (): number => plan(today()).round || 0;
@@ -951,6 +956,7 @@ function vHome() {
   const cta = pl.kind === 'mock' ? (done ? '완료 · 한 번 더 보기' : '미니 모의고사 시작') : done ? '완료 · 다시 하기' : r && at > 0 ? `이어서 하기 · ${at + 1}/${n}` : '오늘 레슨 시작';
   const mins = pl.kind === 'mock' ? '약 8분' : pl.kind === 'diag' ? '약 10분' : '약 35분';
   return `<section class="hero"><div class="hero-top">${ring(p, done)}<div class="plan"><p class="eyebrow">${dateLabel(k)}</p><h1>${esc(pl.type)}</h1><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div></div><button class="btn primary big" data-act="openDay" data-k="${k}">${cta}</button><p class="hint centertext">${mins} · ${where}</p></section>
+  ${quizCard()}
   ${weekPath(k)}
   <section class="hero slim"><div class="plan"><p class="eyebrow">표현 복습 · 외운 표현 ${knownCount()}</p><p class="cardtitle">뜻을 보고 영어로 말하기</p></div><button class="btn big" data-act="startReview">표현 6개 복습하기</button></section>
   <details class="course"><summary>8주 과정 보기${pl.C ? ` · 지금 사이클 ${pl.C}/8` : ''}</summary><ol>${TOPICS.map((T: any, i: number) => `<li class="${pl.C === i + 1 ? 'cur' : ''}"><b>${esc(T.ko)}</b><span>돌발 ${esc(T.a.ko)}, ${esc(T.b.ko)} · 롤플레이 ${esc(T.rp.ko)}</span></li>`).join('')}</ol><p class="hint coursenote">8주를 마치면 같은 질문이 새 문형과 새 표현으로 바뀌어 다시 나옵니다. ${pl.round ? `지금은 변형 ${pl.round}회차이고, ` : ''}다음 회차는 ${dateLabel(nextRound)}에 시작합니다. 답변 탭에서 미리 볼 수 있습니다.</p></details>`;
@@ -1283,6 +1289,162 @@ function vPlayer() {
   <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="레슨 내용">${stages}${r.body}</div><div class="pfoot">${r.foot}</div></div>`;
 }
 
+/* ---------- 5분 퀴즈 ----------
+ * 짧은 문장을 바로바로 꺼내 보는 연습입니다. 문제를 풀면 그 자리에서 맞았는지 알려 주고, 틀린 문제는 끝에 한 번 더 나옵니다.
+ * 문제와 채점, 복습 간격은 quiz.ts에 있고 여기는 화면과 기록입니다. AI는 쓰지 않아 파일로 열어도 똑같이 됩니다.
+ */
+const qzToday = (d: QuizDoc) => d.days[today()] || [0, 0, 0];
+const qzDue = (d: QuizDoc) => dueOf(d.rv, today());
+const stageDots = (n: number, cur = -1) => `<span class="sdots" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : i === cur ? 'cur' : ''}"></i>`).join('')}</span>`;
+function goalRing(n: number, goal: number) {
+  const C = 2 * Math.PI * 17, p = Math.max(0, Math.min(1, n / goal));
+  return `<svg class="ring gring" viewBox="0 0 44 44" role="img" aria-label="오늘 퀴즈 ${n}회, 목표 ${goal}회"><circle cx="22" cy="22" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="22" cy="22" r="17" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${Math.min(n, goal)}/${goal}</text></svg>`;
+}
+/** 홈의 퀴즈 카드: 다음에 풀 퀴즈, 오늘 목표, 연속 학습 */
+function quizCard() {
+  const d = QZ(), nx = nextUp(d.u, today()), n = qzToday(d)[0], due = qzDue(d).length, met = n >= d.goal, u = nx ? unitOf(nx.qk) : null;
+  const sub = u && nx ? `${nx.today ? '오늘 레슨의 문장' : '학습 길'} · ${nx.stage + 1}단계 ${STAGE_NAMES[nx.stage]}` : due ? '틀린 문장을 다시 풀어요' : '학습 길에서 다시 풀 단계를 골라 보세요';
+  const act = u ? 'qzStart' : due ? 'qzReview' : 'pathOpen', label = u ? (met ? '한 번 더 풀기' : n ? '이어서 풀기' : '퀴즈 시작') : due ? `틀린 문장 복습 · ${due}개` : '학습 길 보기';
+  return `<section class="hero slim quizcard" aria-label="5분 퀴즈"><div class="qchead"><div class="plan"><p class="eyebrow">5분 퀴즈 · 레슨 전에 문장 익히기</p><p class="cardtitle">${u ? esc(unitName(u)) : '모든 단계를 끝냈어요'}</p><p class="sub">${sub}${u && nx ? stageDots(nx.stage, nx.stage) : ''}</p></div>${goalRing(n, d.goal)}</div>
+  <button class="btn big${met ? '' : ' primary'}" data-act="${act}">${label}</button>
+  <p class="qcmeta"><span>연속 <b>${streak()}</b>일</span><span>${met ? '오늘 목표 달성' : `오늘 목표 ${d.goal}회`}</span>${due ? `<span>복습 <b>${due}</b>개</span>` : ''}<button class="link" data-act="pathOpen">학습 길 보기</button></p></section>`;
+}
+const askLine = (qk: string) => { const T = thinkOf(qk); return T ? T.ask.join(', ') : ''; };
+function unitRow(u: Unit, d: QuizDoc, nextQk: string, todayQs: Set<string>) {
+  const st = Math.min(3, d.u[u.qk] || 0), isNext = nextQk === u.qk, open = ui.pathUnit === u.qk;
+  const tag = st >= 3 ? '완료' : isNext ? '다음' : todayQs.has(u.qk) ? '오늘 레슨' : '';
+  return `<li><button class="node ${st >= 3 ? 'done' : isNext ? 'today' : 'next'}" data-act="pathUnit" data-qk="${u.qk}" aria-expanded="${open}"><span class="dot">${st >= 3 ? ICON.check : `${st}/3`}</span><span class="nb"><b>${esc(unitName(u))}</b><span>${esc(askLine(u.qk) || u.label)}</span></span><span class="state">${tag}</span></button>
+  ${open ? `<div class="stagepick" role="group" aria-label="${esc(unitName(u))} 퀴즈 고르기">${STAGE_NAMES.map((nm, i) => `<button class="btn${i === Math.min(2, st) ? ' primary' : ''}" data-act="qzUnit" data-qk="${u.qk}" data-s="${i}"><b>${i + 1}단계 ${nm}${i < st ? ' · 끝냄' : ''}</b><span>${STAGE_HINT[i]}</span></button>`).join('')}</div>` : ''}</li>`;
+}
+/** 학습 길: 질문 하나가 단계 하나, 단계마다 퀴즈 세 번 */
+function vPath() {
+  const d = QZ(), U = units(), k = today(), nx = nextUp(d.u, k), n = qzToday(d)[0], due = qzDue(d).length, todayQs = new Set<string>(plan(k).qs.map((q: any) => q.qk));
+  const secs = Array.from(new Set(U.map(u => u.sec))), cur = nx ? (unitOf(nx.qk) as Unit).sec : -1, openSec = typeof ui.pathSec === 'number' ? ui.pathSec : cur;
+  let h = `<section class="plan pathpage"><button class="link backlink" data-act="pathClose">← 홈으로</button><p class="eyebrow">5분 퀴즈 · 학습 길</p><h1>단계를 하나씩 끝내요</h1><p class="sub">질문 하나가 단계 하나예요. 단계마다 퀴즈를 세 번 풉니다: ${STAGE_NAMES.join(' → ')}.</p></section>
+  <div class="tiles qstats"><div><b>${streak()}일</b><span>연속 학습</span></div><div><b>${n}회</b><span>오늘 퀴즈 · 목표 ${d.goal}회</span></div><div><b>${stagesDone(d.u)}/${U.length * 3}</b><span>끝낸 퀴즈</span></div><div><b>${due}</b><span>복습할 문장</span></div></div>
+  <div class="goalrow"><span id="goalh">하루 목표</span><div class="chips" role="radiogroup" aria-labelledby="goalh">${[1, 2, 3].map(g => `<button type="button" role="radio" aria-checked="${d.goal === g}" class="${d.goal === g ? 'on' : ''}" data-act="qzGoal" data-n="${g}">퀴즈 ${g}회</button>`).join('')}</div></div>
+  ${due ? `<button class="btn big" data-act="qzReview">틀린 문장 복습 · ${due}개</button><p class="hint centertext">틀린 문장은 다음 날, 맞히면 3일, 7일, 14일 뒤에 다시 나옵니다. 퀴즈를 풀 때도 앞에 세 개까지 섞여 나와요.</p>` : ''}`;
+  secs.forEach(sec => {
+    const list = U.filter(u => u.sec === sec), done = list.reduce((t, u) => t + Math.min(3, d.u[u.qk] || 0), 0), open = sec === openSec;
+    h += `<section class="qsec${open ? ' open' : ''}"><h2><button class="qsechead" data-act="pathSec" data-s="${sec}" aria-expanded="${open}"><span>${esc(secName(sec))}</span><span class="qsecn">${done}/${list.length * 3}</span></button></h2>${open ? `<ol class="path qpath">${list.map(u => unitRow(u, d, nx ? nx.qk : '', todayQs)).join('')}</ol>` : ''}</section>`;
+  });
+  return h;
+}
+/** 퀴즈 시작. mode: unit 단계 하나의 퀴즈, review 틀린 문장만 */
+function startQuiz(qk: string | null, stage: number, mode: 'unit' | 'review') {
+  const d = QZ(), due = qzDue(d), listen = canSpeak();
+  const queue = mode === 'review' ? buildReview(due, listen) : buildSession(qk || '', stage, { listen, rng: Math.random, due });
+  if (!queue.length) { toast(mode === 'review' ? '지금은 복습할 문장이 없어요.' : '이 단계의 문제를 만들지 못했어요.'); return; }
+  ui.quiz = { mode, qk, stage, queue, i: 0, total: queue.length, first: 0, wrong: [], right: [], t0: Date.now(), noSpeak: false, noListen: !listen, st: {}, prep: {}, checked: null, input: '', fin: null };
+  qzEnter();
+}
+/** 지금 문제를 어떤 꼴로 낼지: 말하거나 들을 수 없다고 하면 낱말 놓기와 글로 바꿉니다. */
+function qzType(Q: any): ExType { const t: ExType = Q.queue[Q.i].type; return t === 'speak' && Q.noSpeak ? 'tile' : t === 'ltile' && Q.noListen ? 'tile' : t === 'lmean' && Q.noListen ? 'mean' : t; }
+function qzEnter() {
+  const Q = ui.quiz; if (!Q) return;
+  hush(); stopMic();
+  Q.prep = prepEx({ ...Q.queue[Q.i], type: qzType(Q) }, Math.random);
+  Q.st = { sel: [], pick: -1, l: -1, r: -1, done: [], miss: 0, bad: null, shown: false, lost: [] };
+  Q.checked = null; Q.input = ''; ui.confirm = null;
+  render(true); scrollTop();
+  const pb = $('#pbody'); if (pb) pb.focus({ preventScroll: true });
+}
+/** 문제 화면만 다시 그립니다(낱말을 누를 때마다 화면 전체를 그리지 않게). sel: 그린 뒤 초점을 둘 곳 */
+function qzPaint(sel = '') {
+  const Q = ui.quiz, w = $('#qzwork'), f = $('#qzfoot');
+  if (!Q || Q.fin || !w || !f) { render(true); return; }
+  w.innerHTML = qzWork(Q); f.innerHTML = qzFoot(Q); markLang(w); markLang(f); syncPlaying();
+  const t = sel ? view.querySelector(sel) as any : null; if (t && !t.disabled) t.focus({ preventScroll: true });
+}
+/** 말하기 문제: 적은 글이 있어야 확인을 누를 수 있습니다. */
+function qzCanCheck() { const Q = ui.quiz, b = $('#qzcheck') as any; if (Q && b && qzType(Q) === 'speak') b.disabled = !String(Q.input || '').trim(); }
+const PRAISE = ['정답이에요', '맞았어요', '좋아요', '잘했어요'];
+const FB_OK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const FB_NO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+function qzWork(Q: any): string {
+  const ex = Q.queue[Q.i], type = qzType(Q), it = ex.item, P = Q.prep, St = Q.st, C = Q.checked, lock = C ? ' disabled' : '';
+  const play = (text: string) => `<div class="qzplay"><button class="playbig small" data-act="speak" data-text="${esc(text)}" aria-label="문장 듣기">${ICON.play}</button><p class="hint centertext" data-playhint>눌러서 듣기</p>${C ? '' : '<button type="button" class="link" data-act="qzNoListen">지금은 들을 수 없어요</button>'}</div>`;
+  if (type === 'pairs') {
+    const left: string[] = P.left || [], right: string[] = P.rightCol || [], done: string[] = St.done, enDone = (e: string) => done.some(k => P.map[k] === e);
+    const btn = (side: string, i: number, text: string, dn: boolean, en: boolean) => { const on = (side === 'l' ? St.l : St.r) === i, bad = St.bad && St.bad[side === 'l' ? 0 : 1] === i; return `<button type="button" class="qpair${en ? ' en' : ''}${on ? ' on' : ''}${dn ? ' done' : ''}${bad ? ' bad' : ''}" data-act="qzPair" data-side="${side}" data-i="${i}" aria-pressed="${on}"${dn ? ' disabled' : ''}${en ? '' : ' lang="ko"'}>${esc(text)}</button>`; };
+    return `<div class="qzpairs"><div class="col" role="group" aria-label="한국어 뜻">${left.map((k, i) => btn('l', i, k, done.indexOf(k) >= 0, false)).join('')}</div><div class="col" role="group" aria-label="영어 표현">${right.map((e, i) => btn('r', i, e, enDone(e), true)).join('')}</div></div><p class="hint centertext">${done.length}/${left.length}쌍</p>`;
+  }
+  if (type === 'whole') {
+    const L: any[] = P.lines || [];
+    return `<ol class="qzwhole">${L.map(l => `<li><b>${esc(l.name)}</b><span lang="ko">${esc(l.ko)}</span>${St.shown ? `<span class="en">${esc(l.en)}</span>` : ''}</li>`).join('')}</ol>${St.shown ? `<p class="row centerrow">${listenBtn(P.full || '')}</p><p class="hint centertext">진한 잇는 말까지 넣어 이어 말했는지 견줘 보세요.</p>` : '<p class="hint centertext">한글만 보고 처음부터 끝까지 소리 내어 말한 뒤, 답을 확인하세요.</p>'}`;
+  }
+  if (!it) return '';
+  const ko = `<p class="qzko" lang="ko">${esc(it.ko)}</p>`;
+  if (type === 'tile' || type === 'ltile') {
+    const sel: number[] = St.sel, tiles: string[] = P.tiles || [];
+    return `${type === 'ltile' ? play(it.en) : ko}
+    <div class="qzline${C ? (C.ok ? ' ok' : ' no') : ''}" role="group" aria-label="내가 만든 문장">${sel.length ? sel.map((ti, k) => `<button type="button" class="qtile en on" data-act="qzUntile" data-k="${k}"${lock}>${esc(tiles[ti])}</button>`).join('') : '<span class="qzph">아래 낱말을 차례로 누르세요</span>'}</div>
+    <div class="qzbank" role="group" aria-label="낱말 조각">${tiles.map((t, ti) => sel.indexOf(ti) >= 0 ? `<span class="qtile en ghost" aria-hidden="true"><i>${esc(t)}</i></span>` : `<button type="button" class="qtile en" data-act="qzTile" data-i="${ti}"${lock}>${esc(t)}</button>`).join('')}</div>`;
+  }
+  if (type === 'mean' || type === 'lmean' || type === 'cloze') {
+    const head = type === 'lmean' ? play(it.en) : type === 'mean' ? `<p class="qzen en">${esc(it.en)}</p>${canSpeak() ? `<p class="row centerrow">${listenBtn(it.en)}</p>` : ''}`
+      : `<p class="qzcloze en"><span class="prev">${esc(it.prev)}</span> <span class="gap${C ? ' filled' : ''}">${C ? esc(it.conn) : '<span class="sr">빈칸</span>'}</span> ${esc(it.rest)}</p><p class="qzuse"><b>쓰임</b>${esc(it.use)}</p>`;
+    return `${head}<div class="qzopts" role="radiogroup" aria-label="보기">${(P.opts || []).map((o: string, i: number) => `<button type="button" role="radio" aria-checked="${St.pick === i}" class="qopt${St.pick === i ? ' on' : ''}${C ? (i === P.right ? ' right' : St.pick === i ? ' wrong' : '') : ''}" data-act="qzPick" data-i="${i}"${lock}><span class="qn" aria-hidden="true">${i + 1}</span><span class="${type === 'cloze' ? 'en' : ''}"${type === 'cloze' ? '' : ' lang="ko"'}>${esc(o)}</span></button>`).join('')}</div>`;
+  }
+  // 한글을 보고 영어로 말하기: 마이크가 없으면 적거나 키보드의 마이크 키로
+  const mic = caps.dict ? `<div class="micwrap"><button class="micbig${ui.listening ? ' on' : ''}" id="mic" data-act="mic" aria-pressed="${ui.listening}" aria-label="마이크로 말하기"${lock}>${ICON.mic}</button><span class="hint" id="mictext">${ui.listening ? '듣는 중 · 눌러서 멈춤' : '눌러서 말하기'}</span></div>` : '';
+  return `${ko}${mic}<label class="sr" for="answer">영어로 말하거나 적기</label><textarea id="answer" class="en qzin" lang="en" rows="2" data-draft="@quiz" placeholder="${caps.dict ? '마이크로 말하거나 여기에 적으세요' : '영어로 적으세요. 키보드의 마이크 키로 말해도 됩니다'}" autocomplete="off" autocapitalize="sentences" spellcheck="false"${C ? ' readonly' : ''}>${esc(Q.input)}</textarea>${C ? '' : '<button type="button" class="link qzskip" data-act="qzNoSpeak">지금은 말하기 어려워요 · 낱말 놓기로 바꾸기</button>'}`;
+}
+function qzFoot(Q: any): string {
+  const ex = Q.queue[Q.i], type = qzType(Q), St = Q.st, C = Q.checked, last = Q.i === Q.queue.length - 1, it = ex.item;
+  if (C) {
+    const head = C.ok ? (C.accepted ? '정답으로 처리했어요' : type === 'pairs' ? (St.miss ? `${St.miss}번 틀렸지만 모두 맞췄어요` : '모두 맞췄어요') : PRAISE[Q.i % PRAISE.length]) : '정답은 이거예요';
+    const ans = it && !(type === 'tile' && C.ok && !C.accepted) ? `<p class="en qzans">${esc(it.en)}</p><p class="qzansko" lang="ko">${type === 'cloze' ? `${esc(it.conn)} · ${esc(it.use)}` : esc(it.ko)}</p>` : '';
+    const lost: string[] = St.lost || [], miss = !C.ok && type === 'speak' && lost.length && lost.length <= 4 ? `<p class="qzmiss">빠진 말 <span class="en">${lost.map(esc).join(', ')}</span></p>` : '';
+    const accept = !C.ok && (type === 'tile' || type === 'ltile' || type === 'speak') ? '<button type="button" class="link" data-act="qzAccept">내 답도 맞아요</button>' : '';
+    const row = (it && canSpeak() ? listenBtn(it.en) : '') + accept;
+    return `<div class="qzfb ${C.ok ? 'ok' : 'no'}" role="status"><p class="qzfbh">${C.ok ? FB_OK : FB_NO}<span>${head}</span></p>${ans}${miss}${row ? `<p class="row qzfbrow">${row}</p>` : ''}</div><button class="btn primary" id="qznext" data-act="qzNext">${last ? '결과 보기' : '계속'}</button>`;
+  }
+  if (type === 'whole') return St.shown ? '<div class="qzrate" role="group" aria-label="얼마나 막힘 없이 말했나요?"><button class="btn" data-act="qzRate" data-r="0">많이 막혔어요</button><button class="btn" data-act="qzRate" data-r="1">조금 막혔어요</button><button class="btn primary" data-act="qzRate" data-r="2">술술 나왔어요</button></div>' : '<button class="btn primary" id="qzcheck" data-act="qzShow">말했어요 · 답 보기</button>';
+  if (type === 'pairs') return '<button class="btn primary" id="qzcheck" disabled>짝을 모두 맞추면 넘어가요</button>';
+  const can = type === 'speak' ? !!String(Q.input || '').trim() : type === 'tile' || type === 'ltile' ? St.sel.length > 0 : St.pick >= 0;
+  return `<button class="btn primary" id="qzcheck" data-act="qzCheck"${can ? '' : ' disabled'}>확인</button>`;
+}
+/** 채점 결과를 적습니다. 틀린 문제는 끝에 한 번 더 나오고, 그 문장은 내일부터 복습에 들어갑니다. credit: 한 번에 맞힌 것으로 칠지 */
+function qzSettle(ok: boolean, credit = ok) {
+  const Q = ui.quiz, ex = Q.queue[Q.i], id: string = ex.item ? ex.item.id : '', had = !!id && Q.wrong.indexOf(id) >= 0;
+  if (!ex.retry && credit) Q.first++;
+  if (ok) { if (ex.review && id && !had) Q.right.push(id); }
+  else { if (id && !had) Q.wrong.push(id); if (!ex.retry && id) Q.queue.push({ ...ex, retry: true, review: false }); }
+  Q.checked = { ok, had };
+}
+function qzFinish() {
+  const Q = ui.quiz, d = QZ(), k = today(); let grad = 0;
+  Q.wrong.forEach((id: string) => rvWrong(d.rv, id, k));
+  Q.right.forEach((id: string) => { if (Q.wrong.indexOf(id) < 0 && d.rv[id]) { rvRight(d.rv, id, k); if (!d.rv[id]) grad++; } });
+  if (Q.mode === 'unit' && Q.qk) d.u[Q.qk] = Math.max(d.u[Q.qk] || 0, Math.min(3, Q.stage + 1));
+  const day = d.days[k] || [0, 0, 0];
+  d.days[k] = [day[0] + 1, day[1] + Q.first, day[2] + Q.total];
+  saveQuiz(d);
+  Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1000), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN: day[0] + 1, goal: d.goal, goalNow: day[0] < d.goal && day[0] + 1 >= d.goal, next: nextUp(d.u, k) };
+  hush(); stopMic(); render(true); scrollTop();
+  const pb = $('#pbody'); if (pb) pb.focus({ preventScroll: true });
+}
+function vQuizDone(Q: any) {
+  const F = Q.fin, u = Q.qk ? unitOf(Q.qk) : null, st = u ? Math.min(3, QZ().u[u.qk] || 0) : 0, k = today(), toLesson = F.dayN >= F.goal && !lessonDone(k) && plan(k).kind !== 'mock';
+  const nextBtn = F.next ? `<button class="btn${toLesson ? '' : ' primary'}" data-act="qzStart">다음 퀴즈</button>` : '';
+  return `<div class="player quiz"><div class="pbar"><button class="x" data-act="qzHome" aria-label="닫기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="퀴즈 진행" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="모두 풀었습니다"><i style="width:100%"></i></div><span class="pcount">끝</span></div>
+  <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="퀴즈 결과"><div class="center lead"><div class="donering good">${ICON.check}</div><h1 class="ptitle">${Q.mode === 'review' ? '복습 완료' : '퀴즈 완료'}</h1>${u ? `<p class="sub">${esc(unitName(u))} · ${st}/3단계 ${stageDots(st)}</p>` : ''}</div>
+  <div class="tiles"><div><b>${F.acc}%</b><span>한 번에 맞힌 비율</span></div><div><b>${fmt(F.secs)}</b><span>걸린 시간</span></div><div><b>${F.streak}일</b><span>연속 학습</span></div><div><b>${F.dayN}회</b><span>오늘 퀴즈 · 목표 ${F.goal}회</span></div></div>
+  ${F.goalNow ? '<p class="goalmet">오늘 목표를 채웠어요</p>' : ''}
+  <p class="hint centertext">${F.wrongN ? `틀린 문장 ${F.wrongN}개는 내일 다시 나와요. 맞히면 3일, 7일, 14일 뒤에 한 번씩 더 확인합니다.` : '틀린 문장 없이 끝냈어요.'}${F.gradN ? ` 복습을 마친 문장 ${F.gradN}개.` : ''}</p>
+  ${toLesson ? '<p class="hint centertext">문장이 입에 붙었을 때 오늘 레슨에서 길게 말해 보세요.</p>' : ''}</div>
+  <div class="pfoot"><button class="btn side" data-act="qzHome">홈으로</button>${nextBtn}${toLesson ? `<button class="btn primary" data-act="qzLesson">오늘 레슨 하기</button>` : ''}</div></div>`;
+}
+function vQuiz() {
+  const Q = ui.quiz; if (Q.fin) return vQuizDone(Q);
+  const ex = Q.queue[Q.i], n = Q.queue.length, u = unitOf((ex.item && ex.item.qk) || ex.qk || Q.qk || '');
+  const rv = ex.review || (Q.mode === 'review' && !ex.retry), tag = rv ? '복습' : ex.retry ? '다시 풀기' : STAGE_NAMES[Q.stage];
+  return `<div class="player quiz"><div class="pbar"><button class="x" data-act="qzClose" aria-label="퀴즈 그만두기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="퀴즈 진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${Q.i}" aria-valuetext="${n}문제 중 ${Q.i + 1}번째"><i style="width:${Q.i / n * 100}%"></i></div><span class="pcount">${Q.i + 1}/${n}</span></div>
+  <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="퀴즈 문제"><p class="eyebrow"><b class="qztag${rv ? ' rv' : ex.retry ? ' rt' : ''}">${tag}</b>${u ? ` · ${esc(unitName(u))}` : ''}</p><h1 class="ptitle qzask">${EX_ASK[qzType(Q)]}</h1><div id="qzwork" class="qzwork">${qzWork(Q)}</div><p class="sr" id="exlive" aria-live="polite"></p></div>
+  <div class="pfoot qzfoot" id="qzfoot">${qzFoot(Q)}</div></div>`;
+}
+
 /* ---------- 기록 ---------- */
 function vHistory() {
   const H = ui.hist;
@@ -1572,7 +1734,7 @@ function paceSheet() {
 /* ---------- 렌더 ---------- */
 function renderChrome() {
   const e = Math.max(1, estLevel());
-  document.body.classList.toggle('playing', !!(ui.player || ui.mock));
+  document.body.classList.toggle('playing', !!(ui.player || ui.mock || ui.quiz));
   $('#ladder').innerHTML = ['IM2', 'IM3', 'IH', 'AL'].map((l, i) => `<span class="cell ${i === e - 1 ? 'on' : ''} ${l === 'AL' ? 'goal' : ''}"><small>${i === e - 1 ? '현재' : l === 'AL' ? '목표' : ''}</small><b>${l}</b></span>`).join('') + '<span class="sr">· 등급 안내 보기</span>';
   const sheet = $('#sheet');
   if (sheet) { sheet.innerHTML = ui.sheet === 'levels' ? levelsSheet() : ui.sheet === 'pace' ? paceSheet() : ui.sheet === 'voice' ? voiceSheet() : ''; sheet.hidden = !ui.sheet; markLang(sheet); }
@@ -1588,7 +1750,7 @@ function render(force?: boolean) {
   const t = ui.tab;
   // 레슨 화면은 통째로 다시 그리므로, 같은 단계 안에서는 읽던 위치를 그대로 둡니다(단계가 바뀌면 enterStep이 맨 위로 올립니다).
   const pb0 = $('#pbody'), y = pb0 ? pb0.scrollTop : 0;
-  view.innerHTML = ui.player ? vPlayer() : ui.mock ? vMockRun(ui.mock) : t === 'history' ? vHistory() : t === 'stories' ? vStories() : t === 'weak' ? vWeak() : t === 'mock' ? vMock() : vHome();
+  view.innerHTML = ui.quiz ? vQuiz() : ui.player ? vPlayer() : ui.mock ? vMockRun(ui.mock) : t === 'history' ? vHistory() : t === 'stories' ? vStories() : t === 'weak' ? vWeak() : t === 'mock' ? vMock() : ui.qpath ? vPath() : vHome();
   markLang(view); fitTas();
   if (y) { const pb1 = $('#pbody'); if (pb1) pb1.scrollTop = y; }
   syncPlaying();
@@ -1642,6 +1804,7 @@ function syncPlaying() {
 function toggleSay(text: string) { if (!text) return; if (speech.speaking && speech.text === text) { hush(); return; } if (ui.shadow && (ui.shadow.playing || ui.shadow.turn)) { stopShadow(ui.shadow); paintShadow(); } say(text); }
 function setDraft(key: string, val: string) {
   if (key === '@mock') { if (ui.mock) ui.mock.ans[ui.mock.i] = val; }
+  else if (key === '@quiz') { if (ui.quiz) { ui.quiz.input = val; qzCanCheck(); } }
   else { ui.drafts[key] = val; if (val && !ui.t0[key]) ui.t0[key] = Date.now(); queueCache(ui.drafts); }
 }
 function go(tab: string) { ui.tab = tab; if (location.hash !== '#' + tab) location.hash = '#' + tab; else render(true); }
@@ -1680,6 +1843,65 @@ const A: any = {
   libOpen(b: any) { hush(); ui.shadow = null; ui.mask = false; ui.libOpen = ui.libOpen === b.dataset.qk ? null : b.dataset.qk; render(true); },
   libPractice(b: any) { const pl = withRound(plan(b.dataset.k), +b.dataset.r || 0), q = pl.qs.find((x: any) => x.qk === b.dataset.qk); if (q) startSingle(q, { typeKo: pl.type, topicKo: pl.topic, group: pl.group }); },
   // 홈
+  // 5분 퀴즈
+  qzStart() { const d = QZ(), nx = nextUp(d.u, today()); if (nx) startQuiz(nx.qk, nx.stage, 'unit'); else if (qzDue(d).length) startQuiz(null, 0, 'review'); else { ui.quiz = null; ui.qpath = true; render(true); scrollTop(); } },
+  qzUnit(b: any) { startQuiz(b.dataset.qk, +b.dataset.s || 0, 'unit'); },
+  qzReview() { startQuiz(null, 0, 'review'); },
+  qzTile(b: any) { const Q = ui.quiz; if (!Q || Q.checked) return; const i = +b.dataset.i; if (Q.st.sel.indexOf(i) < 0) Q.st.sel.push(i); qzPaint(Q.st.sel.length < Q.prep.tiles.length ? '.qzbank button.qtile' : '#qzcheck'); },
+  qzUntile(b: any) { const Q = ui.quiz; if (!Q || Q.checked) return; const k = +b.dataset.k; Q.st.sel.splice(k, 1); qzPaint(Q.st.sel.length ? `.qzline .qtile:nth-child(${Math.min(k + 1, Q.st.sel.length)})` : '.qzbank button.qtile'); },
+  qzPick(b: any) { const Q = ui.quiz; if (!Q || Q.checked) return; Q.st.pick = +b.dataset.i; qzPaint(`[data-act="qzPick"][data-i="${Q.st.pick}"]`); },
+  /** 짝 맞추기: 왼쪽과 오른쪽을 하나씩 고르면 바로 맞는지 봅니다. */
+  qzPair(b: any) {
+    const Q = ui.quiz; if (!Q || Q.checked) return;
+    const St = Q.st, P = Q.prep, side = b.dataset.side, i = +b.dataset.i;
+    St.bad = null;
+    if (side === 'l') St.l = St.l === i ? -1 : i; else St.r = St.r === i ? -1 : i;
+    let focus = `[data-act="qzPair"][data-side="${side}"][data-i="${i}"]`;
+    if (St.l >= 0 && St.r >= 0) {
+      const k = P.left[St.l], e = P.rightCol[St.r];
+      if (P.map[k] === e) { St.done.push(k); live(`${k}, ${e}. 맞았어요.`); focus = '.qpair:not([disabled])'; }
+      else { St.miss++; St.bad = [St.l, St.r]; live('짝이 아니에요. 다시 골라 보세요.'); }
+      St.l = -1; St.r = -1;
+    }
+    if (St.done.length >= P.left.length) { qzSettle(true, St.miss <= 1); render(true); const nb = $('#qznext'); if (nb) nb.focus({ preventScroll: true }); return; }
+    qzPaint(focus);
+  },
+  async qzCheck() {
+    const Q = ui.quiz; if (!Q || Q.checked || Q.fin) return;
+    const ex = Q.queue[Q.i], type = qzType(Q), P = Q.prep, St = Q.st, it = ex.item; let ok = false;
+    if (type === 'pairs' || type === 'whole' || !it) return;
+    if (type === 'tile' || type === 'ltile') { if (!St.sel.length) return; ok = tileOk(St.sel.map((i: number) => P.tiles[i]), P.answer); }
+    else if (type === 'speak') { await endMic(); const ta = $('#answer'); if (ta) Q.input = ta.value; if (!String(Q.input || '').trim()) return; const sc = speakScore(it.en, Q.input); ok = sc.ok; St.lost = sc.miss; }
+    else { if (St.pick < 0) return; ok = St.pick === P.right; }
+    if (ui.quiz !== Q || Q.checked) return;
+    qzSettle(ok); hush();
+    render(true);
+    const nb = $('#qznext'); if (nb) nb.focus({ preventScroll: true });
+    live(ok ? '정답이에요.' : `틀렸어요. 정답은 ${it.en}`);
+  },
+  qzNext() { const Q = ui.quiz; if (!Q || !Q.checked || Q.fin) return; if (Q.i >= Q.queue.length - 1) { qzFinish(); return; } Q.i++; qzEnter(); },
+  /** 낱말 순서가 달라도 맞는 문장이거나 받아쓰기가 틀렸을 때: 정답으로 고쳐 적습니다. */
+  qzAccept() {
+    const Q = ui.quiz, C = Q && Q.checked; if (!C || C.ok) return;
+    const ex = Q.queue[Q.i], id: string = ex.item ? ex.item.id : '', last = Q.queue[Q.queue.length - 1];
+    if (!ex.retry && last !== ex && last.retry && last.item && last.item.id === id) Q.queue.pop();
+    if (!C.had) { const w = Q.wrong.indexOf(id); if (w >= 0) Q.wrong.splice(w, 1); if (ex.review && id) Q.right.push(id); }
+    if (!ex.retry) Q.first++;
+    Q.checked = { ok: true, accepted: true, had: C.had };
+    render(true); const nb = $('#qznext'); if (nb) nb.focus({ preventScroll: true });
+  },
+  qzNoSpeak() { const Q = ui.quiz; if (!Q || Q.checked) return; Q.noSpeak = true; qzEnter(); toast('이번 퀴즈의 말하기 문제는 낱말 놓기로 바꿨어요.'); },
+  qzNoListen() { const Q = ui.quiz; if (!Q || Q.checked) return; Q.noListen = true; qzEnter(); toast('이번 퀴즈의 듣기 문제는 글로 바꿨어요.'); },
+  qzShow() { const Q = ui.quiz; if (!Q || Q.checked) return; Q.st.shown = true; qzPaint('[data-act="qzRate"][data-r="2"]'); const pb = $('#pbody'); if (pb) pb.scrollTop = 0; },
+  qzRate(b: any) { const Q = ui.quiz; if (!Q || Q.checked) return; const r = +b.dataset.r; qzSettle(true, r >= 1); A.qzNext(); },
+  qzClose() { const Q = ui.quiz; if (!Q) return; if (Q.i === 0 && !Q.checked || ui.confirm === 'qzquit') { ui.confirm = null; A.qzHome(); return; } ui.confirm = 'qzquit'; setTimeout(() => { if (ui.confirm === 'qzquit') ui.confirm = null; }, 4000); toast('한 번 더 누르면 그만둡니다. 이번 퀴즈는 기록되지 않아요.'); },
+  qzHome() { hush(); stopMic(); ui.quiz = null; render(true); scrollTop(); },
+  qzLesson() { hush(); stopMic(); ui.quiz = null; ui.qpath = false; startLesson(today()); },
+  qzGoal(b: any) { const d = QZ(), n = +b.dataset.n; if (n >= 1 && n <= 3 && n !== d.goal) { d.goal = n; saveQuiz(d); } render(true); const f = $(`[data-act="qzGoal"][data-n="${n}"]`); if (f) f.focus({ preventScroll: true }); },
+  pathOpen() { ui.qpath = true; ui.pathSec = null; ui.pathUnit = null; if (ui.tab !== 'today') go('today'); else render(true); scrollTop(); },
+  pathClose() { ui.qpath = false; render(true); scrollTop(); },
+  pathSec(b: any) { const s = +b.dataset.s, cur = b.getAttribute('aria-expanded') === 'true'; ui.pathSec = cur ? -9 : s; render(true); const f = $(`[data-act="pathSec"][data-s="${s}"]`); if (f) f.focus({ preventScroll: true }); },
+  pathUnit(b: any) { const qk = b.dataset.qk; ui.pathUnit = ui.pathUnit === qk ? null : qk; render(true); const f = $(`[data-act="pathUnit"][data-qk="${qk}"]`); if (f) f.focus({ preventScroll: true }); },
   openDay(b: any) { startLesson(b.dataset.k); },
   week(b: any) { const d = +b.dataset.d; ui.weekOff = d === 0 ? 0 : ui.weekOff + d; render(true); },
   startReview() { startReview(); },
@@ -2168,9 +2390,20 @@ view.addEventListener('keydown', (e: any) => {
   const all = Array.from(view.querySelectorAll('[data-bshort], input[data-gb], input[data-gfree]')) as any[], nx = all[all.indexOf(t) + 1];
   if (nx) nx.focus(); else { t.blur(); const d = $('#bsum') || $('#gnow'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 });
+// 홈 탭을 다시 누르면 학습 길에서 홈으로 돌아갑니다.
+$('#tabs').addEventListener('click', (e: any) => { const a = e.target.closest('a'); if (a && a.dataset.tab === 'today' && ui.tab === 'today' && ui.qpath) { ui.qpath = false; render(true); scrollTop(); } });
+// 퀴즈: Enter로 확인하고 넘어가고, 숫자 키로 보기를 고릅니다.
+document.addEventListener('keydown', (e: any) => {
+  const Q = ui.quiz; if (!Q || Q.fin || ui.sheet || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target, tag = t && t.tagName, typing = tag === 'TEXTAREA' || tag === 'INPUT';
+  if (e.key === 'Enter') { if (tag === 'BUTTON' || tag === 'A') return; e.preventDefault(); if (Q.checked) A.qzNext(); else A.qzCheck(); return; }
+  if (typing || Q.checked) return;
+  const n = '123'.indexOf(e.key), type = qzType(Q);
+  if (n >= 0 && (type === 'mean' || type === 'lmean' || type === 'cloze') && Q.prep.opts && n < Q.prep.opts.length) { e.preventDefault(); Q.st.pick = n; qzPaint(`[data-act="qzPick"][data-i="${n}"]`); }
+});
 function route() { const h = location.hash.slice(1); ui.tab = ['today', 'history', 'stories', 'weak', 'mock'].includes(h) ? h : 'today'; }
 let hashQuiet = false;
-addEventListener('hashchange', () => { if (hashQuiet) { hashQuiet = false; return; } stopMic(); hush(); if (ui.shadow) ui.shadow.playing = false; if (ui.player) closePlayer(); route(); render(true); scrollTop(); });
+addEventListener('hashchange', () => { if (hashQuiet) { hashQuiet = false; return; } stopMic(); hush(); if (ui.shadow) ui.shadow.playing = false; if (ui.player) closePlayer(); ui.quiz = null; ui.qpath = false; route(); render(true); scrollTop(); });
 
 /* ---------- 시작 ---------- */
 let dictWired: any = null;
@@ -2179,11 +2412,11 @@ function wireDict() {
   if (!d || dictWired === d) return;
   dictWired = d;
   try {
-    d.onPartial(({ text }: any) => { const ta = $('#answer'); if (ta) ta.value = join(micBase, text); });
+    d.onPartial(({ text }: any) => { const ta = $('#answer'); if (ta) { ta.value = join(micBase, text); if (ta.dataset.draft === '@quiz') setDraft('@quiz', ta.value); } });
     d.onFinal(({ text }: any) => { micBase = join(micBase, text); const ta = $('#answer'); if (ta) { ta.value = micBase; setDraft(ta.dataset.draft, micBase); const w = $('#wc'); if (w) w.textContent = wc(micBase) + '단어'; } });
     d.onState(({ state }: any) => {
       ui.listening = state === 'listening';
-      if (ui.listening) { const ta = $('#answer'), k = ta && ta.dataset.draft; if (k === '@mock') { if (ui.mock) ui.mock.spoken[ui.mock.i] = true; } else if (k) { ui.spoken[k] = true; if (!ui.t0[k]) ui.t0[k] = Date.now(); const cb = $('#spoken'); if (cb) cb.checked = true; } }
+      if (ui.listening) { const ta = $('#answer'), k = ta && ta.dataset.draft; if (k === '@mock') { if (ui.mock) ui.mock.spoken[ui.mock.i] = true; } else if (k === '@quiz') { /* 퀴즈는 따로 적지 않습니다 */ } else if (k) { ui.spoken[k] = true; if (!ui.t0[k]) ui.t0[k] = Date.now(); const cb = $('#spoken'); if (cb) cb.checked = true; } }
       updateMic();
     });
   } catch (e) { caps.dict = null; }

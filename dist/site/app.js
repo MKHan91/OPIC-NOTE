@@ -2870,7 +2870,7 @@
     const t = String(text || "").slice(0, 400);
     if (!HANGUL.test(t)) return [];
     const out = [], seenG = /* @__PURE__ */ new Set(), seenEn = /* @__PURE__ */ new Set();
-    const pick = (f) => {
+    const pick2 = (f) => {
       for (const k of inline ? INLINE_KINDS : WORD_KINDS) if (f[k]) return f[k];
       const v = Object.keys(f).map((k) => f[k]).filter(Boolean);
       return v[0] || "";
@@ -2885,7 +2885,7 @@
     dynamic(t).forEach((d) => {
       if (!seenG.has(d.g)) {
         seenG.add(d.g);
-        add(d.from, pick(d.f));
+        add(d.from, pick2(d.f));
       }
     });
     for (const [re, f, g] of GL) {
@@ -2894,7 +2894,7 @@
       const m = re.exec(t);
       if (!m) continue;
       if (g) seenG.add(g);
-      add(m[0], pick(f));
+      add(m[0], pick2(f));
     }
     return out;
   }
@@ -3280,6 +3280,7 @@
     "again": "한 번 더 말할 때"
   };
   var normLead = (l) => l.toLowerCase().replace(/[,\s]+$/g, "").replace(/\s+/g, " ").trim();
+  var linkUse = (lead) => LINK_USE[normLead(lead)] || "";
   function jointOf(frame, slot, plain) {
     const { lead, rest } = leadOf(plain), sg = (SIGNS[frame] || [])[slot];
     const sm = sg ? sg[0].exec(rest) : null, sign = sm ? sm[0] : "";
@@ -6435,6 +6436,473 @@ ${t.k}`;
     });
   }
 
+  // src/answers/shortko1.ts
+  var K12 = {
+    "s-d1": ["주로 잔잔한 팝과 발라드를 들어요.", "멜로디가 부드러운 노래를 좋아해요.", "음악은 제 기분을 금방 바꿔 줘요.", "매일 음악을 들어요."],
+    "s-d2": ["지난 토요일에 집으로 걸어가고 있었어요.", "비가 오고 있었고, 저는 서두르고 있었어요.", "봉지가 찢어져서 과일이 굴러갔어요.", "한 학생이 줍는 걸 도와줬어요.", "덕분에 하루가 행복해졌어요."],
+    "s-p1": ["지난 일요일에 공원에 갔어요.", "우리는 호수를 따라 걸었어요.", "벤치를 찾기가 어려웠어요.", "나무 아래에서 조용한 자리를 찾았어요.", "정말 상쾌했어요."],
+    "s-p2": ["지난봄에 가족과 소풍을 갔어요.", "우리는 돗자리에서 샌드위치를 먹고 있었어요.", "바람에 우리 접시들이 날아갔어요.", "우리는 전부 되찾았어요.", "정말 웃겼어요."],
+    "s-i1": ["저는 서울에서 일하는 회사원이에요.", "저는 활동적이고 긍정적인 사람이에요.", "영화와 음악을 즐겨요.", "여행을 더 많이 다니려고 영어를 공부하고 있어요."],
+    "s-m1": ["발라드를 가장 좋아해요.", "발라드는 멜로디가 아름다워요.", "제일 좋아하는 가수의 목소리를 정말 좋아해요.", "운전할 때 그 가수의 노래를 들어요."],
+    "c1-mon1": ["저는 스릴러를 아주 좋아해요.", "반전이 있는 이야기를 정말 좋아해요.", "긴장감이 가장 좋아요.", "주말마다 스릴러를 한 편 봐요."],
+    "c1-mon2": ["한 달에 두 번 영화를 보러 가요.", "우리는 자리를 예매하고, 밥을 먹고, 영화를 봐요.", "가끔은 집에서 영화를 봐요.", "영화가 끝나고 나누는 수다가 제일 좋아요."],
+    "c1-tue1": ["한 달쯤 전에 영화를 한 편 봤어요.", "혼자 그 영화를 보러 갔어요.", "아버지가 어려운 선택을 했어요.", "온 가족이 무사히 집에 돌아왔어요.", "그 영화를 보니 부모님이 생각났어요."],
+    "c1-tue2": ["2년 전에 있었던 일이에요.", "우리는 정말 들떠 있었어요.", "화면이 갑자기 꺼졌어요.", "직원들이 문제를 해결했어요.", "이제는 웃긴 추억이에요."],
+    "c1-fri1": ["예전에는 작은 극장에 다녔어요.", "요즘은 휴대폰으로 자리를 예매해요.", "기술이 정말 빨리 발전했어요.", "그 편리함이 좋아요."],
+    "c1-fri2": ["요즘은 극장에 가는 사람이 줄었어요.", "표가 비싸졌어요.", "작은 극장 몇 곳은 문을 닫았어요.", "극장도 스트리밍도 각자 자리가 있어요."],
+    "c1-a1": ["저는 작은 아파트에 살아요.", "방이 두 개이고 큰 창문이 있어요.", "거실이 가장 좋아요.", "저한테 딱 맞아요."],
+    "c1-a2": ["지난겨울에 있었던 일이에요.", "우리 집이 정말 추웠어요.", "난방이 고장 나 있었어요.", "다음 날 수리 기사가 고쳐 줬어요.", "이제는 겨울이 오기 전에 난방기를 점검해요."],
+    "c1-rp11": ["이번 주말 영화에 대해 여쭤보려고 전화했어요.", "액션 영화는 몇 시에 시작하나요?", "제가 알고 싶었던 건 그게 다예요."],
+    "c1-rp12": ["제 표에 문제가 있어요.", "죄송하지만 이 영화는 볼 수 없어요.", "표를 바꿔 주실 수 있나요?", "어느 쪽이 괜찮으세요?"],
+    "c1-rp13": ["지난여름에 콘서트를 보러 갈 계획이었어요.", "온라인으로 표 두 장을 예매했어요.", "직원들이 제 예약을 찾지 못했어요.", "직원들에게 확인 메일을 보여 줬어요.", "이제는 항상 화면을 캡처해 둬요."],
+    "c1-b1": ["1년 전에 유용한 영상을 하나 봤어요.", "선반을 몇 개 달고 싶었어요.", "벽에 구멍을 낼 뻔했어요.", "영상 하나가 모든 단계를 보여 줬어요.", "그 영상 덕분에 시간과 돈을 아꼈어요."],
+    "c1-b2": ["예전에는 데스크톱 컴퓨터를 썼어요.", "요즘은 하루 종일 휴대폰으로 인터넷을 해요.", "스마트폰이 아주 흔해졌어요.", "모든 게 쉬워서 정말 좋아요."],
+    "c2-mon1": ["제가 제일 좋아하는 공원은 강가에 있어요.", "그 공원에는 긴 산책로가 있어요.", "해 질 녘 풍경을 정말 좋아해요.", "거의 주말마다 거기에 가요."],
+    "c2-mon2": ["일주일에 세 번 조깅을 해요.", "스트레칭하고, 조깅하고, 그다음에 걸어요.", "비가 오면 헬스장에 가요.", "조깅을 하면 힘이 나요."],
+    "c2-tue1": ["3년 전에 조깅을 시작했어요.", "동료가 같이 뛰자고 했어요.", "첫날은 끔찍했어요.", "매주 조금씩 더 오래 뛰었어요.", "작게 시작한 게 비결이었어요."],
+    "c2-tue2": ["지난봄에 공원에서 조깅을 하고 있었어요.", "강을 따라 달리고 있었어요.", "넘어져서 무릎을 다쳤어요.", "개 주인이 저를 도와줬어요.", "심하지 않아서 마음이 놓였어요."],
+    "c2-fri1": ["예전에는 공원이 아주 단순했어요.", "요즘은 공원이 더 크고 좋아요.", "사람들이 건강에 더 신경을 써요.", "이런 변화가 반가워요."],
+    "c2-fri2": ["대기 오염이 큰 이슈예요.", "차와 공장이 너무 많아요.", "사람들은 먼저 공기 질을 확인해요.", "심각한 문제예요."],
+    "c2-a1": ["우리나라에는 사계절이 있어요.", "봄은 따뜻하고 여름은 더워요.", "가을을 가장 좋아해요.", "10월에는 밖에 많이 나가요."],
+    "c2-a2": ["재작년 여름에 캠핑 여행을 계획했어요.", "우리는 떠날 준비가 되어 있었어요.", "큰 태풍이 왔어요.", "우리는 여행을 취소했어요.", "사실은 즐거운 밤이었어요."],
+    "c2-rp11": ["우리 공원 나들이 계획을 세우려고 전화했어.", "너는 무슨 요일이 더 좋아?", "네 생각을 알려 줘."],
+    "c2-rp12": ["오늘 우리 약속에 문제가 생겼어.", "미안하지만 공원에 못 가.", "내일 만나는 건 어때?", "너는 어느 쪽이 제일 좋아?"],
+    "c2-rp13": ["오랜 친구와 저녁 약속을 잡았어요.", "그 약속을 정말 기대하고 있었어요.", "심한 감기에 걸렸어요.", "저녁 약속을 다음 주로 옮겼어요.", "솔직한 것이 가장 좋은 방법이에요."],
+    "c2-b1": ["2년 전에 식습관을 바꿨어요.", "의사가 제 체중이 많이 나간다고 했어요.", "처음에는 힘들었어요.", "간단한 규칙을 하나 만들었어요.", "작은 규칙이 더 잘 통했어요."],
+    "c2-b2": ["예전에는 운동하는 사람이 많지 않았어요.", "요즘은 더 많은 사람이 헬스장에 가요.", "사람들이 인터넷에서 건강 정보를 얻어요.", "좋은 변화라고 생각해요."],
+    "c3-mon1": ["제가 제일 좋아하는 곳은 제주도예요.", "해변과 큰 산이 있어요.", "여유로운 분위기를 정말 좋아해요.", "1년에 한 번 제주에 가요."],
+    "c3-mon2": ["여행 2주 전에 준비를 해요.", "방을 예약하고 계획을 세워요.", "짧은 여행은 계획을 많이 세우지 않아요.", "계획 세우는 걸 아주 즐겨요."],
+    "c3-tue1": ["3년 전에 부산에 갔어요.", "우리는 곧장 해변으로 갔어요.", "비가 와서 우리는 수영을 못 했어요.", "대신 우리는 수산시장에 갔어요.", "비 오던 그날이 가장 좋았어요."],
+    "c3-tue2": ["지난가을에 작은 마을로 여행을 갔어요.", "게스트하우스에 늦게 도착했어요.", "제가 묵을 방이 없었어요.", "주인이 저에게 다른 곳을 찾아 줬어요.", "정말 마음이 놓였어요."],
+    "c3-fri1": ["예전에는 종이 지도를 들고 여행했어요.", "요즘은 여행이 훨씬 쉬워요.", "스마트폰과 빠른 기차가 여행을 바꿨어요.", "그 편리함이 정말 좋아요."],
+    "c3-fri2": ["관광지가 너무 붐벼요.", "모두가 같은 곳에 가요.", "가격은 오르고 줄은 길어져요.", "우리는 덜 유명한 곳에 가야 해요."],
+    "c3-a1": ["한식당에 자주 가요.", "그 식당은 매운 돼지고기 찌개로 유명해요.", "그 맛을 정말 좋아해요.", "동료들과 저는 계속 다시 가요."],
+    "c3-a2": ["어머니 생신이라 식당을 예약했어요.", "온 가족이 거기에 있었어요.", "직원이 음식을 잘못 가져왔어요.", "매니저가 우리에게 디저트를 무료로 줬어요.", "어머니에게 가장 기억에 남는 생신이 됐어요."],
+    "c3-rp11": ["객실에 대해 여쭤보려고 전화했어요.", "세 명이 쓸 방이 있나요?", "곧 다시 전화드릴게요."],
+    "c3-rp12": ["제 예약에 문제가 있어요.", "죄송하지만 저는 여기에 방을 예약했어요.", "시스템을 다시 확인해 주실 수 있나요?", "어느 쪽이 제일 괜찮으세요?"],
+    "c3-rp13": ["2년 전에 한 호텔에 묵었어요.", "우리는 바다가 보이는 방을 예약했어요.", "에어컨이 작동하지 않았어요.", "호텔에서 우리에게 더 좋은 방을 줬어요.", "우리는 더 좋은 전망을 얻었어요."],
+    "c3-b1": ["지하철을 타고 회의에 가는 길이었어요.", "열차 안에서 뉴스를 읽고 있었어요.", "열차를 잘못 탔어요.", "대신 택시를 탔어요.", "정말 마음이 놓였어요."],
+    "c3-b2": ["예전에는 사람들이 버스에서 현금으로 냈어요.", "요즘은 카드만 대면 돼요.", "새로운 기술이 그것을 바꿨어요.", "이곳에서 가장 좋은 것 중 하나예요."],
+    "c4-mon1": ["발라드와 팝을 가장 많이 들어요.", "가사가 아름다운 발라드를 정말 좋아해요.", "제가 제일 좋아하는 가수는 목소리가 따뜻해요.", "그 가수의 앨범은 늘 제 플레이리스트에 있어요."],
+    "c4-mon2": ["매일 음악을 들어요.", "출근길에 제 플레이리스트를 틀어요.", "집중할 때는 음악을 꺼요.", "음악은 기분을 바꾸는 데 도움이 돼요."],
+    "c4-tue1": ["중학교 때 음악에 빠졌어요.", "오빠(형)가 자기 음악 플레이어를 저에게 줬어요.", "그 음악은 저한테 너무 시끄럽게 들렸어요.", "계속 듣다가 따라 부르기 시작했어요.", "오빠(형)가 음악으로 가는 문을 열어 줬어요."],
+    "c4-tue2": ["5년 전에 처음으로 콘서트에 갔어요.", "우리는 두 시간 일찍 도착했어요.", "비가 오기 시작했어요.", "모두가 빗속에서 노래하고 춤췄어요.", "제 인생 최고의 밤이었어요."],
+    "c4-fri1": ["발라드는 느리고 감성적이에요.", "댄스 음악은 빠르고 신나요.", "둘은 서로 다른 느낌을 줘요.", "저는 발라드를 더 좋아해요."],
+    "c4-fri2": ["이제는 거의 모두가 스트리밍 앱을 써요.", "스트리밍은 싸고 편리해요.", "사람들이 새 음악을 더 쉽게 찾아요.", "이 기술은 듣는 사람에게 아주 좋아요."],
+    "c4-a1": ["스마트폰 없이는 못 살아요.", "메시지와 사진에 스마트폰을 써요.", "카메라가 정말 마음에 들어요.", "스마트폰 덕분에 생활이 더 편해져요."],
+    "c4-a2": ["집에서 발표를 준비하고 있었어요.", "거의 다 끝낸 상태였어요.", "노트북이 갑자기 멈췄어요.", "프로그램이 사본을 저장해 두었어요.", "이제는 파일을 자주 저장해요."],
+    "c4-rp11": ["이어폰에 대해 여쭤보고 싶어요.", "어떤 모델이 가장 인기 있나요?", "검은색으로 할게요."],
+    "c4-rp12": ["제 이어폰에 문제가 있어요.", "죄송하지만 왼쪽이 작동하지 않아요.", "교환할 수 있을까요?", "어느 쪽이 제일 괜찮으세요?"],
+    "c4-rp13": ["작년에 온라인으로 재킷을 주문했어요.", "사진에서는 아주 멋져 보였어요.", "재킷이 너무 작았어요.", "가게에서 저에게 더 큰 것을 보내 줬어요.", "이제는 치수표를 확인해요."],
+    "c4-b1": ["5년 전에 첫 정장을 샀어요.", "아버지와 쇼핑하러 갔어요.", "저한테 맞는 정장이 하나도 없었어요.", "점원이 딱 맞는 정장을 찾아 줬어요.", "그 정장을 입고 취직했어요."],
+    "c4-b2": ["예전에는 사람들이 시장에서 물건을 샀어요.", "요즘은 사람들이 온라인으로 쇼핑해요.", "온라인 가게가 더 싸고 빨라요.", "저는 대부분의 물건을 온라인으로 사요."]
+  };
+
+  // src/answers/shortko2.ts
+  var K22 = {
+    "c5-mon1": ["제가 다니는 헬스장은 회사 근처에 있어요.", "깨끗하고 기구가 많아요.", "자정까지 열어요.", "2년째 회원이에요."],
+    "c5-mon2": ["일주일에 세 번 운동해요.", "몸을 풀고, 웨이트를 들고, 스트레칭을 해요.", "일요일에는 수영하러 가요.", "운동을 하면 잠을 잘 자요."],
+    "c5-tue1": ["열 살 때 수영을 배웠어요.", "어머니가 저를 수업에 등록해 주셨어요.", "물이 무서웠어요.", "선생님이 차근차근 가르쳐 주셨어요.", "그 수업이 저를 바꿨어요."],
+    "c5-tue2": ["1년 전에 웨이트를 들고 있었어요.", "평소보다 훨씬 무겁게 들었어요.", "허리를 다쳤어요.", "트레이너가 도와줬고, 저는 병원에 갔어요.", "이제는 항상 먼저 몸을 풀어요."],
+    "c5-fri1": ["예전에는 계획 없이 한 시간씩 달렸어요.", "요즘은 정해진 프로그램을 따라요.", "트레이너가 올바른 방법을 가르쳐 줬어요.", "지금 운동하는 방식이 더 좋아요."],
+    "c5-fri2": ["사람들이 운동에 돈을 많이 써요.", "사람들은 인터넷에서 완벽한 몸을 봐요.", "어떤 사람들은 다치거나 포기해요.", "운동은 건강을 위한 것이어야 해요."],
+    "c5-a1": ["우리나라에서는 거의 모두가 재활용을 해요.", "우리는 종이, 플라스틱, 캔을 분리해요.", "일요일마다 재활용품을 내놓아요.", "수고할 만한 가치가 있어요."],
+    "c5-a2": ["재활용 규칙을 몰랐어요.", "전부 한 봉투에 넣었어요.", "경비원이 우리 집 문 앞에 왔어요.", "전부 다시 분류했어요.", "이제는 규칙을 꼼꼼히 지켜요."],
+    "c5-rp11": ["헬스장에 대해 여쭤보려고 전화했어요.", "3개월 회원권은 얼마인가요?", "내일 들를게요."],
+    "c5-rp12": ["1년 치 요금이 결제됐어요.", "죄송하지만 저는 그것에 동의하지 않았어요.", "맞는 금액으로 결제해 주실 수 있나요?", "어느 쪽이 제일 괜찮으세요?"],
+    "c5-rp13": ["인터넷에 문제가 있었어요.", "가장 빠른 요금제를 골랐었어요.", "연결이 계속 끊겼어요.", "기사가 케이블을 고쳤어요.", "정중하게 계속 전화하는 법을 배웠어요."],
+    "c5-b1": ["지난달에 급하게 청소를 하고 있었어요.", "세탁기를 돌렸어요.", "제 흰 셔츠들이 분홍색이 됐어요.", "그 셔츠들을 다시 빨았어요.", "이제는 빨래를 나눠서 해요."],
+    "c5-b2": ["예전에는 간단한 집안일만 했어요.", "요즘은 모든 걸 제가 직접 해요.", "이제는 기계가 저를 도와줘요.", "이제는 어머니를 더 잘 이해해요."],
+    "c6-mon1": ["제가 제일 좋아하는 도시는 오사카예요.", "길거리 음식으로 유명해요.", "친근한 분위기를 정말 좋아해요.", "거기에 세 번 가 봤어요."],
+    "c6-mon2": ["여행을 가면 많이 걸어 다녀요.", "시장과 유명한 곳들을 찾아가요.", "빡빡한 계획은 절대 세우지 않아요.", "현지 음식이 제일 좋아요."],
+    "c6-tue1": ["8년 전에 태국에 갔어요.", "비행기를 타는 건 그때가 처음이었어요.", "처음에 우리는 길을 잃었어요.", "한 학생이 우리를 도와줬어요.", "그 여행이 제 눈을 뜨게 해 줬어요."],
+    "c6-tue2": ["혼자 이탈리아를 여행하고 있었어요.", "광장에서 사진을 찍고 있었어요.", "지갑이 없어졌어요.", "경찰에 신고했어요.", "여행을 무사히 마쳤어요."],
+    "c6-fri1": ["예전에는 사람들이 단체 관광을 다녔어요.", "요즘은 사람들이 자기 여행을 직접 계획해요.", "스마트폰이 그것을 쉽게 만들었어요.", "아주 좋은 변화라고 생각해요."],
+    "c6-fri2": ["해외여행이 점점 비싸지고 있어요.", "어디서나 물가가 올랐어요.", "사람들이 더 짧게 여행해요.", "안전도 큰 걱정거리예요."],
+    "c6-a1": ["추석은 큰 명절이에요.", "가족들이 모여서 특별한 음식을 먹어요.", "온 가족이 몇 시간씩 이야기해요.", "1년 중 가장 따뜻한 때예요."],
+    "c6-a2": ["어느 설날에 조부모님 댁에 갔어요.", "사촌들과 저는 마당에서 놀았어요.", "눈이 와서 길이 막혔어요.", "우리는 아주 큰 눈사람을 만들었어요.", "제 어린 시절 최고의 명절이었어요."],
+    "c6-rp11": ["여행 상품에 대해 여쭤보려고 전화했어요.", "가격에 무엇이 포함되어 있나요?", "자세한 내용을 보내 주실 수 있나요?"],
+    "c6-rp12": ["제 비행기가 취소됐어요.", "죄송하지만 저는 오늘 떠나야 해요.", "다음 비행기에 태워 주실 수 있나요?", "어느 쪽이 제일 괜찮으세요?"],
+    "c6-rp13": ["가족과 함께 비행기로 베트남에 가는 길이었어요.", "우리는 공항에 일찍 도착했어요.", "우리 비행기가 여섯 시간 지연됐어요.", "우리는 조용한 라운지에서 쉬었어요.", "침착하면 모두에게 도움이 돼요."],
+    "c6-b1": ["앱으로 월세를 내고 있었어요.", "돈을 내야 하는 마지막 날이었어요.", "앱이 제 계정을 잠갔어요.", "은행에 직접 갔어요.", "이제는 지문을 써요."],
+    "c6-b2": ["예전에는 사람들이 은행에 자주 갔어요.", "요즘은 휴대폰으로 은행 일을 봐요.", "많은 은행 지점이 문을 닫았어요.", "그 편리함이 정말 좋아요."],
+    "c7-mon1": ["강가에 있는 운동장에서 축구를 해요.", "운동장에는 잔디와 밝은 조명이 있어요.", "무료이고 누구에게나 열려 있어요.", "우리는 토요일마다 거기서 경기해요."],
+    "c7-mon2": ["일주일에 한두 번 자전거를 타요.", "자전거를 점검하고 강을 따라 달려요.", "겨울에는 타지 않아요.", "자전거를 타면 머리가 맑아져요."],
+    "c7-tue1": ["일곱 살 때 자전거 타는 법을 배웠어요.", "아버지가 연습을 도와주셨어요.", "몇 번이고 계속 넘어졌어요.", "저 혼자서 타고 있었어요.", "정말 뿌듯했어요."],
+    "c7-tue2": ["2년 전에 축구 결승전에서 뛰었어요.", "우리는 한 골 차로 지고 있었어요.", "저는 새로운 포지션에서 뛰어야 했어요.", "제가 골을 넣었어요.", "가장 짜릿한 순간이었어요."],
+    "c7-fri1": ["축구는 팀 스포츠예요.", "자전거 타기는 혼자서 할 수 있는 것이에요.", "축구는 팀워크가 필요하지만 자전거는 그렇지 않아요.", "저는 축구를 더 좋아해요."],
+    "c7-fri2": ["도시의 자전거 안전이 문제예요.", "자전거 도로가 충분하지 않아요.", "사고가 더 많아요.", "우리는 자전거 도로가 더 필요해요."],
+    "c7-a1": ["우리나라에는 산이 많아요.", "산과 강, 섬이 있어요.", "산과 해변이 가까워요.", "여기서는 등산이 인기 있어요."],
+    "c7-a2": ["3년 전에 등산을 갔어요.", "나뭇잎이 아름다웠어요.", "안개가 끼어서 우리는 길을 잃었어요.", "지도 앱 덕분에 우리는 내려올 수 있었어요.", "이제는 항상 날씨를 확인해요."],
+    "c7-rp11": ["자전거를 빌리고 싶어요.", "하루에 얼마인가요?", "파란색으로 할게요."],
+    "c7-rp12": ["네 자전거에 문제가 생겼어.", "미안하지만 체인이 끊어졌어.", "수리비는 내가 낼게.", "네 생각을 알려 줘."],
+    "c7-rp13": ["친구의 카메라를 빌렸어요.", "비싼 카메라였어요.", "카메라를 떨어뜨려서 렌즈에 금이 갔어요.", "친구에게 말하고 새 렌즈 값을 냈어요.", "친구가 저를 용서해 줬어요."],
+    "c7-b1": ["지난여름에 있었던 일이에요.", "퇴근하고 냉장고를 열었어요.", "냉장고가 멈춰 있었어요.", "음식을 얼음 상자에 보관했어요.", "이제는 매일 밤 문을 확인해요."],
+    "c7-b2": ["예전에는 크고 무거운 TV가 있었어요.", "요즘은 우리 집 모습이 달라요.", "모든 게 더 똑똑하고 작아요.", "편리한 점이 좋아요."],
+    "c8-mon1": ["집에서 보내는 휴가에는 그냥 쉬어요.", "늦잠을 자고 드라마를 봐요.", "시계를 볼 필요가 없어요.", "가끔은 여행을 가는 대신 집에 있어요."],
+    "c8-mon2": ["가족, 친구들과 시간을 보내요.", "부모님을 찾아뵙고 친구들을 만나요.", "하루는 저를 위해 남겨 둬요.", "소박한 만남이 저를 행복하게 해요."],
+    "c8-tue1": ["지난달에 닷새 휴가를 냈어요.", "잠을 자고 드라마 시리즈를 봤어요.", "조금 심심했어요.", "친구와 카페에 갔어요.", "딱 저에게 필요했던 것이었어요."],
+    "c8-tue2": ["2년 전에 집에서 쉴 계획이었어요.", "소파에서 TV를 보고 있었어요.", "언니(누나)가 자기 아이들을 봐 달라고 했어요.", "우리는 쿠키를 굽고 게임을 했어요.", "조카들과 더 가까워졌어요."],
+    "c8-fri1": ["집에서 보내는 휴가는 싸고 편해요.", "여행은 새로운 경험을 줘요.", "집은 쉼을 주고, 여행은 추억을 줘요.", "저는 피곤할 때 집에 있어요."],
+    "c8-fri2": ["휴가 때 집에 있는 사람이 더 많아요.", "여행이 비싸졌어요.", "사람들이 배달과 스트리밍에 돈을 더 써요.", "현명한 선택이라고 생각해요."],
+    "c8-a1": ["저와 가장 가까운 사람은 제일 친한 친구예요.", "그 친구는 재미있고 이야기를 잘 들어 줘요.", "우리는 한 달에 두 번 만나요.", "그 친구 곁에서는 있는 그대로의 제가 될 수 있어요."],
+    "c8-a2": ["아버지를 위해 깜짝 파티를 계획했어요.", "친척들을 모두 초대했어요.", "아버지가 밖에 나가고 싶어 하지 않으셨어요.", "어머니가 아버지를 오시게 했어요.", "우리에게 가장 행복한 날이었어요."],
+    "c8-rp11": ["네 파티에 대해 물어보려고 전화했어.", "파티는 몇 시에 시작해?", "토요일에 보자."],
+    "c8-rp12": ["토요일에 문제가 생겼어.", "미안하지만 네 파티에 못 가.", "다음 주에 저녁 먹는 건 어때?", "네 생각을 알려 줘."],
+    "c8-rp13": ["작년에 친구 결혼식에 가지 못했어요.", "가겠다고 약속했었어요.", "회사에서 저를 출장 보냈어요.", "사과하고 선물을 보냈어요.", "결국 친구가 이해해 줬어요."],
+    "c8-b1": ["고등학교 동창회에 갔어요.", "조금 긴장했어요.", "처음에는 어색했어요.", "옛날 사진이 모두를 웃게 했어요.", "가길 잘했다고 생각해요."],
+    "c8-b2": ["예전에는 사람들이 집에서 축하했어요.", "요즘은 사람들이 식당에서 축하해요.", "사람들은 바쁘고 가족은 더 작아요.", "간소한 점이 좋아요."]
+  };
+
+  // src/quiz.ts
+  var SHORT_KO = { ...K12, ...K22 };
+  var STAGE_NAMES = ["뜻 익히기", "잇고 붙이기", "말하기"];
+  var STAGE_HINT = ["뜻을 알아보고 낱말을 순서대로 놓습니다", "잇는 말을 고르고 살 붙인 문장을 만듭니다", "한글만 보고 영어로 말합니다"];
+  var UNITS = null;
+  var SPECIAL = ["2026-12-18", "2026-12-19", "2026-12-20"];
+  function units() {
+    if (UNITS) return UNITS;
+    const out = [], seen = /* @__PURE__ */ new Set();
+    const add = (k, sec) => {
+      const pl = plan(k);
+      if (pl.kind === "mock") return;
+      pl.qs.forEach((q) => {
+        if (seen.has(q.qk) || !SHORT[q.qk] || !SHORT_KO[q.qk]) return;
+        seen.add(q.qk);
+        out.push({ qk: q.qk, frame: q.frame, text: q.text, label: q.label, topic: pl.topic, sec, n: SHORT[q.qk].length });
+      });
+    };
+    SPECIAL.forEach((k) => add(k, 0));
+    for (let i = 0; i < 56; i++) add(addDays(START, i), Math.floor(i / 7) + 1);
+    return UNITS = out;
+  }
+  var unitOf = (qk) => units().find((u) => u.qk === qk) || null;
+  var secName = (sec) => sec ? `${sec}주차 · ${TOPICS[sec - 1].ko}` : "기초";
+  var unitName = (u) => `${u.topic} · ${typeKo(u).replace(/^롤플레이 /, "")}`;
+  var USE_MORE = {
+    "i think that's mainly because": "변화의 까닭을 말할 때",
+    "i think it's because": "까닭을 말할 때",
+    "this is because": "까닭을 말할 때",
+    "but these days": "예전과 다른 요즘 이야기로 넘어갈 때",
+    "now": "요즘 이야기로 넘어갈 때",
+    "most of all": "가장 좋은 점을 꼽을 때",
+    "overall": "전체를 정리할 때",
+    "usually": "평소에 하는 일을 말할 때",
+    "sometimes": "가끔 다르게 하는 일을 말할 때",
+    "suddenly": "갑자기 생긴 일을 말할 때",
+    "unfortunately": "안 좋은 일을 꺼낼 때",
+    "if possible": "부탁을 꺼낼 때",
+    "in my free time": "여가 이야기로 넘어갈 때"
+  };
+  var useOf = (conn) => linkUse(conn) || USE_MORE[conn.toLowerCase().replace(/[,\s]+$/, "")] || "";
+  function fitItem(qk, slot, li) {
+    const L = fitLines(qk, slot)[li];
+    if (!L) return null;
+    const en = L.parts.map((p) => typeof p === "string" ? p : p.ex).join("").replace(/\s+/g, " ").trim();
+    const ko = koParts(L.ko).map((p) => typeof p === "string" ? p : p.t).join("").replace(/\s+/g, " ").trim();
+    return en && ko ? { id: `${qk}|f${slot}.${li}`, qk, slot, kind: "f", en, ko } : null;
+  }
+  function joinItem(u, slot) {
+    const en = SHORT[u.qk][slot], prev = SHORT[u.qk][slot - 1];
+    if (!en || !prev || leadOf(en).lead) return null;
+    const conn = defaultJoin(joinsOf(u, slot), en), use = conn ? useOf(conn) : "";
+    if (!conn || !use) return null;
+    return { id: `${u.qk}|j${slot}`, qk: u.qk, slot, kind: "j", en: joinText(conn, en), ko: SHORT_KO[u.qk][slot], conn, prev, use, rest: joinText(conn, en).slice(conn.length + 1) };
+  }
+  var shortItem = (qk, slot) => ({ id: `${qk}|s${slot}`, qk, slot, kind: "s", en: SHORT[qk][slot], ko: SHORT_KO[qk][slot] });
+  function itemsOf(qk) {
+    const u = unitOf(qk);
+    if (!u) return { s: [], f: [], j: [] };
+    const s = SHORT[qk].map((_, i) => shortItem(qk, i));
+    const f = s.map((_, i) => fitLines(qk, i).map((__, li) => fitItem(qk, i, li)).filter(Boolean));
+    const j = s.map((_, i) => i ? joinItem(u, i) : null).filter(Boolean);
+    return { s, f, j };
+  }
+  function itemOf(id) {
+    const m = /^([\w-]+)\|([sfj])(\d+)(?:\.(\d+))?$/.exec(id);
+    if (!m) return null;
+    const u = unitOf(m[1]), slot = +m[3];
+    if (!u || slot >= u.n) return null;
+    return m[2] === "s" ? shortItem(u.qk, slot) : m[2] === "f" ? fitItem(u.qk, slot, +(m[4] || 0)) : joinItem(u, slot);
+  }
+  function pairsOf(qk, which) {
+    const seenKo = /* @__PURE__ */ new Set(), seenEn = /* @__PURE__ */ new Set(), out = [];
+    const add = (ko, en) => {
+      const k = ko.trim(), e = en.trim();
+      if (!k || !e || seenKo.has(k) || seenEn.has(e.toLowerCase())) return;
+      seenKo.add(k);
+      seenEn.add(e.toLowerCase());
+      out.push([k, e]);
+    };
+    const ex = expressionsOf(qk, 0).filter((x) => x[1]);
+    if (which === 0) ex.forEach(([en, ko]) => add(ko, en));
+    else ex.slice(4).forEach(([en, ko]) => add(ko, en));
+    const at = Math.max(0, units().findIndex((u) => u.qk === qk)) + which * 3;
+    for (let i = 0; out.length < 4 && i < LINKERS.length; i++) {
+      const L = LINKERS[(at + i) % LINKERS.length];
+      add(L.ko, L.en);
+    }
+    return out.slice(0, 4);
+  }
+  var norm2 = (t) => String(t || "").toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?;:"()]/g, " ").replace(/\s+/g, " ").trim();
+  function wordsOf(en) {
+    const w = String(en || "").replace(/[’‘]/g, "'").replace(/[.,!?;:"()]/g, " ").split(/\s+/).filter(Boolean);
+    if (w.length && !/^I(?:'|$)/.test(w[0]) && /^[A-Z][a-z']*$/.test(w[0]) && !PROPER.has(w[0])) w[0] = w[0].toLowerCase();
+    return w;
+  }
+  var PROPER = /* @__PURE__ */ new Set(["Jeju", "Busan", "Osaka", "Korea", "Korean", "Seoul", "Italy", "Thailand", "Vietnam", "English", "Internet", "Sunday", "Saturday", "Friday", "October", "TV"]);
+  var PREP = /* @__PURE__ */ new Set(["and", "but", "so", "because", "when", "that", "if", "or", "then", "with", "for", "from", "about", "after", "before", "during", "until", "since", "at", "in", "on", "to", "by", "of", "without", "instead", "than", "as", "while", "where", "which", "who", "near", "into", "under", "along", "around", "through", "across", "behind", "between", "over", "inside", "outside", "toward", "onto", "like"]);
+  var CONJ = /* @__PURE__ */ new Set(["and", "but", "so", "because", "when", "that", "if", "or", "then", "while", "where", "which", "who", "than", "as"]);
+  var SUBJ = /* @__PURE__ */ new Set(["i", "we", "he", "she", "they", "you", "it", "there", "this", "i'm", "i've", "i'd", "i'll", "we're", "it's", "that's", "there's"]);
+  var AUX = /* @__PURE__ */ new Set(["is", "are", "was", "were", "am", "be", "been", "could", "would", "can", "will", "should", "do", "does", "did", "have", "has", "had", "don't", "didn't", "can't", "couldn't", "doesn't", "wasn't", "isn't"]);
+  var DET = /* @__PURE__ */ new Set(["a", "an", "the", "my", "our", "his", "her", "your", "their", "its", "these", "those", "some", "any", "no", "every", "each", "another", "one", "two", "three", "four", "five", "six", "ten", "many", "most", "last", "next"]);
+  var ADV = /* @__PURE__ */ new Set(["also", "always", "usually", "often", "never", "just", "still", "now", "today", "again", "together", "especially", "instead", "first", "online"]);
+  function cutScore(raw, w, i) {
+    const p = w[i - 1].toLowerCase(), t = w[i].toLowerCase(), comma = /,$/.test(raw[i - 1]) ? 3 : 0;
+    if (t === "not" || p === "not") return comma - 2;
+    if (PREP.has(t)) return comma + (PREP.has(p) && !CONJ.has(p) ? -1 : p === "want" || p === "wanted" || p === "like" || p === "have" || p === "had" || p === "need" ? 1 : 3);
+    if (SUBJ.has(t)) return comma + (CONJ.has(p) ? -1.5 : AUX.has(p) ? -1.5 : PREP.has(p) ? -2 : 2.5);
+    if (AUX.has(t)) return comma + (SUBJ.has(p) || p === "that" || p === "who" || p === "which" ? -2 : AUX.has(p) ? -2 : 1.5);
+    if (DET.has(t)) return comma + (PREP.has(p) && !CONJ.has(p) ? -2 : DET.has(p) ? -2 : 1.5);
+    if (ADV.has(t)) return comma + 0.5;
+    return comma;
+  }
+  function chunksOf(en) {
+    const w = wordsOf(en), n = w.length;
+    if (n <= 8) return w;
+    const raw = String(en || "").replace(/[.!?;:"()]/g, " ").split(/\s+/).filter(Boolean);
+    const K = n <= 10 ? 5 : n <= 12 ? 6 : n <= 15 ? 7 : 8, max = n <= 15 ? 3 : 4;
+    const best = [], from = [];
+    for (let i2 = 0; i2 <= n; i2++) {
+      best.push(new Array(K + 1).fill(-1e9));
+      from.push(new Array(K + 1).fill(-1));
+    }
+    best[0][0] = 0;
+    for (let i2 = 1; i2 <= n; i2++) for (let k2 = 1; k2 <= Math.min(K, i2); k2++) for (let len = 1; len <= Math.min(max, i2); len++) {
+      const j = i2 - len, prev = best[j][k2 - 1];
+      if (prev < -1e8) continue;
+      const sc = prev + (j > 0 && raw.length === n ? cutScore(raw, w, j) : 0) - (len === 1 ? 0.6 : 0);
+      if (sc > best[i2][k2]) {
+        best[i2][k2] = sc;
+        from[i2][k2] = j;
+      }
+    }
+    let k = K;
+    if (K > 5 && best[n][K - 1] > best[n][K] + 0.5) k = K - 1;
+    const cuts = [];
+    let i = n;
+    if (best[n][k] < -1e8) return w;
+    while (k > 0) {
+      const j = from[i][k];
+      cuts.unshift(j);
+      i = j;
+      k--;
+    }
+    return cuts.map((c, x) => w.slice(c, x + 1 < cuts.length ? cuts[x + 1] : n).join(" "));
+  }
+  var FORMS = [["go", "went"], ["see", "saw"], ["is", "was"], ["are", "were"], ["have", "had"], ["make", "made"], ["come", "came"], ["take", "took"], ["get", "got"], ["give", "gave"], ["find", "found"], ["feel", "felt"], ["fall", "fell"], ["tell", "told"], ["buy", "bought"], ["run", "ran"], ["sing", "sang"], ["sleep", "slept"], ["keep", "kept"], ["meet", "met"], ["wear", "wore"], ["break", "broke"], ["bring", "brought"], ["teach", "taught"], ["become", "became"], ["begin", "began"], ["do", "did"], ["lose", "lost"], ["pay", "paid"], ["send", "sent"], ["say", "said"], ["ride", "rode"], ["eat", "ate"], ["hurt", "hurts"], ["put", "puts"], ["read", "reads"], ["spend", "spent"], ["understand", "understood"], ["forgive", "forgave"], ["blow", "blew"], ["can", "could"], ["can't", "couldn't"], ["don't", "didn't"], ["doesn't", "didn't"], ["has", "had"], ["am", "was"], ["i'm", "i was"], ["goes", "went"]];
+  var FORM_OF = {};
+  FORMS.forEach(([a, b]) => {
+    if (!FORM_OF[a]) FORM_OF[a] = b;
+    if (!FORM_OF[b]) FORM_OF[b] = a;
+  });
+  var REG = "watch book start want show help fix plan cancel move change arrive rain travel visit play learn lift use open wash invite miss apologize borrow drop order look stay walk call ask like love enjoy listen check report rest score snow bake turn try prepare finish save happen remind stretch jog work warm sign follow separate sort charge clean celebrate join need return decide laugh talk wait cook practice remember".split(" ");
+  REG.forEach((b) => {
+    const p = /e$/.test(b) ? b + "d" : /[^aeiou]y$/.test(b) ? b.slice(0, -1) + "ied" : /^(plan|drop|jog|stop)$/.test(b) ? b + b.slice(-1) + "ed" : b + "ed";
+    if (!FORM_OF[b]) FORM_OF[b] = p;
+    if (!FORM_OF[p]) FORM_OF[p] = b;
+  });
+  function decoys(en, pool, n, rng) {
+    const w = wordsOf(en), has = new Set(w.map((x) => x.toLowerCase())), out = [];
+    shuffle(w.map((x) => FORM_OF[x.toLowerCase()]).filter((x) => x && x.indexOf(" ") < 0 && !has.has(x)), rng).forEach((x) => {
+      if (out.length < Math.min(n, 1) && out.indexOf(x) < 0) out.push(x);
+    });
+    const more = shuffle(Array.from(new Set(pool.join(" ").split(/\s+/).map((x) => norm2(x)).filter((x) => x.length >= 3 && !has.has(x) && !FORM_OF[x] && x !== "the"))), rng);
+    for (const x of more) {
+      if (out.length >= n) break;
+      if (out.indexOf(x) < 0) out.push(PROPER.has(x.charAt(0).toUpperCase() + x.slice(1)) ? x.charAt(0).toUpperCase() + x.slice(1) : x);
+    }
+    return out;
+  }
+  function shuffle(a, rng) {
+    const o = a.slice();
+    for (let i = o.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [o[i], o[j]] = [o[j], o[i]];
+    }
+    return o;
+  }
+  var pick = (a, n, rng) => shuffle(a, rng).slice(0, n);
+  var EX_ASK = {
+    pairs: "뜻이 같은 것끼리 짝지으세요",
+    mean: "이 문장의 뜻을 고르세요",
+    lmean: "듣고 뜻을 고르세요",
+    tile: "이 뜻이 되게 낱말을 놓으세요",
+    ltile: "들은 문장을 만드세요",
+    cloze: "빈칸에 알맞은 잇는 말을 고르세요",
+    speak: "영어로 말해 보세요",
+    whole: "이어서 한 번에 말해 보세요"
+  };
+  function reviewEx(it, box, listen) {
+    const type = it.kind === "j" ? "cloze" : it.kind === "f" ? "tile" : box >= 2 ? "speak" : box === 1 && listen ? "ltile" : "tile";
+    return { type, item: it, review: true };
+  }
+  function buildSession(qk, stage, o) {
+    const { s, f, j } = itemsOf(qk), out = [], rng = o.rng;
+    if (!s.length) return out;
+    const L = (t, alt) => o.listen ? t : alt;
+    if (stage <= 0) {
+      out.push({ type: "pairs", pairs: pairsOf(qk, 0), qk });
+      const two = pick(s, 2, rng);
+      out.push({ type: "mean", item: two[0] });
+      s.forEach((it, i) => {
+        out.push({ type: "tile", item: it });
+        if (i === 1 && two[1]) out.push({ type: L("lmean", "mean"), item: two[1] });
+      });
+      const rest = s.filter((x) => two.indexOf(x) < 0);
+      if (rest.length) out.push({ type: L("lmean", "mean"), item: pick(rest, 1, rng)[0] });
+    } else if (stage === 1) {
+      out.push({ type: "pairs", pairs: pairsOf(qk, 1), qk });
+      const heard = pick(s, 2, rng), cl = pick(j, 3, rng), slots = pick(s.map((_, i) => i).filter((i) => f[i] && f[i].length), 4, rng).sort((a, b) => a - b);
+      s.forEach((it, i) => {
+        const c = cl.find((x) => x.slot === i);
+        if (c) out.push({ type: "cloze", item: c });
+        if (slots.indexOf(i) >= 0) out.push({ type: "tile", item: f[i][0] });
+        if (heard.indexOf(it) >= 0) out.push({ type: L("ltile", "tile"), item: it });
+      });
+    } else {
+      s.forEach((it) => out.push({ type: "speak", item: it }));
+      const c = pick(j, 1, rng)[0];
+      if (c) out.splice(Math.min(out.length, 2), 0, { type: "cloze", item: c });
+      const more = pick(f.map((x) => x[1] || x[0]).filter(Boolean), 2, rng).sort((a, b) => a.slot - b.slot);
+      more.forEach((it) => out.push({ type: "speak", item: it }));
+      out.push({ type: "whole", qk });
+    }
+    const due = o.due || [], ids = new Set(due.map((d) => d.it.id));
+    out.forEach((x) => {
+      if (x.item && ids.has(x.item.id) && x.type !== "mean" && x.type !== "lmean") {
+        x.review = true;
+        ids.delete(x.item.id);
+      }
+    });
+    return due.filter((d) => ids.has(d.it.id)).slice(0, 3).map((d) => reviewEx(d.it, d.box, o.listen)).concat(out);
+  }
+  function buildReview(due, listen) {
+    return due.slice(0, 10).map((d) => reviewEx(d.it, d.box, listen));
+  }
+  var FAMILY = [
+    ["contrast", ["But then,", "Suddenly,", "Unfortunately,", "But", "However,", "On the other hand,", "But these days,", "Sometimes,"]],
+    ["solve", ["Luckily,", "In the end,", "Fortunately,"]],
+    ["reflect", ["Looking back,", "Since then,"]],
+    ["scene", ["At that time,", "One day,", "In the past,", "Now,"]],
+    ["order", ["First of all,", "First,", "Also,", "After that,", "And then,", "Usually,", "If possible,"]],
+    ["reason", ["That's why", "So", "As a result,", "Because of this,", "I think that's mainly because", "I think it's because", "This is because"]],
+    ["opinion", ["Personally,", "Honestly,", "In my opinion,", "Overall,", "Most of all,", "I think", "In my free time,", "Anyway,"]]
+  ];
+  var famOf = (c) => {
+    const f = FAMILY.find((x) => x[1].indexOf(c) >= 0);
+    return f ? f[0] : c;
+  };
+  var CLEAR = ["But then,", "Luckily,", "Looking back,", "At that time,", "First of all,", "That's why", "Personally,", "As a result,", "On the other hand,"];
+  function prepEx(ex, rng) {
+    const it = ex.item;
+    if (ex.type === "pairs") {
+      const p = ex.pairs || [];
+      const map = {};
+      p.forEach(([k, e]) => {
+        map[k] = e;
+      });
+      return { left: p.map((x) => x[0]), rightCol: shuffle(p.map((x) => x[1]), rng), map };
+    }
+    if (ex.type === "whole") {
+      const u = unitOf(ex.qk || "");
+      if (!u) return {};
+      const S2 = stepsOf(u), lines = SHORT[u.qk].map((en, i) => ({ ko: SHORT_KO[u.qk][i], en: joinText(defaultJoin(joinsOf(u, i), en), en), name: S2[i] ? S2[i].name : "" }));
+      return { lines, full: lines.map((l) => /[.!?]$/.test(l.en) ? l.en : l.en + ".").join(" ") };
+    }
+    if (!it) return {};
+    if (ex.type === "tile" || ex.type === "ltile") {
+      const c = chunksOf(it.en), long = c.length !== wordsOf(it.en).length;
+      const pool = (SHORT[it.qk] || []).filter((x) => x !== it.en);
+      let tiles = shuffle(c.concat(decoys(it.en, pool, long ? 1 : 2, rng)), rng);
+      if (tiles.slice(0, c.length).join(" ") === c.join(" ")) tiles = tiles.slice(1).concat(tiles[0]);
+      return { tiles, answer: norm2(it.en) };
+    }
+    if (ex.type === "mean" || ex.type === "lmean") {
+      const others = shuffle((SHORT_KO[it.qk] || []).filter((k) => k !== it.ko), rng).slice(0, 2), opts = shuffle([it.ko].concat(others), rng);
+      return { opts, right: opts.indexOf(it.ko) };
+    }
+    if (ex.type === "cloze") {
+      const u = unitOf(it.qk), okHere = new Set(u ? joinsOf(u, it.slot) : []), fam = famOf(it.conn || ""), used = /* @__PURE__ */ new Set([fam]), wrong = [];
+      shuffle(CLEAR, rng).forEach((c) => {
+        const f = famOf(c);
+        if (wrong.length < 2 && !used.has(f) && !okHere.has(c)) {
+          used.add(f);
+          wrong.push(c);
+        }
+      });
+      const opts = shuffle([it.conn || ""].concat(wrong), rng);
+      return { opts, right: opts.indexOf(it.conn || "") };
+    }
+    return {};
+  }
+  var tileOk = (picked, answer) => norm2(picked.join(" ")) === answer;
+  var EXPAND = { "i'm": "i am", "it's": "it is", "that's": "that is", "there's": "there is", "i'd": "i would", "i'll": "i will", "i've": "i have", "can't": "can not", "cannot": "can not", "couldn't": "could not", "don't": "do not", "doesn't": "does not", "didn't": "did not", "wasn't": "was not", "isn't": "is not", "we're": "we are", "they're": "they are", "he's": "he is", "she's": "she is", "won't": "will not", "aren't": "are not", "weren't": "were not", "haven't": "have not" };
+  var NUMS = { "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten", "11": "eleven", "12": "twelve" };
+  var SKIP = /* @__PURE__ */ new Set(["a", "an", "the", "really", "so", "very"]);
+  var bag = (t) => norm2(t).split(" ").map((w) => EXPAND[w] || NUMS[w] || w).join(" ").replace(/-/g, " ").split(" ").filter((w) => w && !SKIP.has(w));
+  function speakScore(target, said) {
+    const T = bag(target), S2 = bag(said), left = S2.slice(), miss = [];
+    T.forEach((w) => {
+      const i = left.indexOf(w);
+      if (i >= 0) left.splice(i, 1);
+      else miss.push(w);
+    });
+    const rate = T.length ? (T.length - miss.length) / T.length : 0;
+    const ok = !!S2.length && !HANGUL.test(said) && (T.length <= 4 ? miss.length === 0 : rate >= 0.85) && S2.length <= T.length * 2 + 3;
+    return { ok, rate, miss };
+  }
+  var GAPS = [1, 3, 7, 14];
+  function rvWrong(rv, id, day) {
+    const o = rv[id];
+    rv[id] = { b: 0, d: addDays(day, GAPS[0]), w: (o && o.w || 0) + 1 };
+  }
+  function rvRight(rv, id, day) {
+    const o = rv[id];
+    if (!o) return;
+    if (o.b + 1 >= GAPS.length) delete rv[id];
+    else rv[id] = { b: o.b + 1, d: addDays(day, GAPS[o.b + 1]), w: o.w };
+  }
+  function dueOf(rv, day) {
+    return Object.keys(rv).filter((id) => rv[id] && rv[id].d <= day).sort((a, b) => rv[a].d < rv[b].d ? -1 : rv[a].d > rv[b].d ? 1 : rv[b].w - rv[a].w || (a < b ? -1 : 1)).map((id) => ({ it: itemOf(id), box: rv[id].b })).filter((x) => x.it);
+  }
+  function quizDoc(raw) {
+    const r = raw && typeof raw === "object" ? raw : {}, obj = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+    const u = {}, rv = {}, days = {};
+    Object.keys(obj(r.u)).forEach((k) => {
+      const n = Math.round(+r.u[k]);
+      if (n > 0) u[k] = Math.min(3, n);
+    });
+    Object.keys(obj(r.rv)).forEach((k) => {
+      const x = r.rv[k];
+      if (x && typeof x.d === "string" && /^\d{4}-\d\d-\d\d$/.test(x.d)) rv[k] = { b: Math.max(0, Math.min(GAPS.length - 1, Math.round(+x.b) || 0)), d: x.d, w: Math.max(1, Math.round(+x.w) || 1) };
+    });
+    Object.keys(obj(r.days)).forEach((k) => {
+      const x = r.days[k];
+      if (/^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(x)) days[k] = [Math.max(0, Math.round(+x[0]) || 0), Math.max(0, Math.round(+x[1]) || 0), Math.max(0, Math.round(+x[2]) || 0)];
+    });
+    return { u, rv, days, goal: Math.max(1, Math.min(3, Math.round(+r.goal) || 1)) };
+  }
+  function nextUp(u, day) {
+    const U = units(), left = (qk) => (u[qk] || 0) < 3, pl = plan(day);
+    const t = pl.qs.map((q) => q.qk).filter((qk) => !!unitOf(qk) && left(qk))[0];
+    if (t) return { qk: t, stage: u[t] || 0, today: true };
+    const cur = pl.special ? 0 : Math.min(8, pl.C || 0), rank = (sec) => sec === cur ? 0 : sec < cur ? cur - sec : 100 + sec;
+    const p = U.map((x, i) => ({ x, i })).filter((o) => left(o.x.qk)).sort((a, b) => rank(a.x.sec) - rank(b.x.sec) || a.i - b.i)[0];
+    return p ? { qk: p.x.qk, stage: u[p.x.qk] || 0, today: false } : null;
+  }
+  var stagesDone = (u) => units().reduce((n, x) => n + Math.min(3, u[x.qk] || 0), 0);
+
   // src/store.ts
   var LS = "opic-al-note-v1";
   var COLS = ["attempts", "stories", "mocks", "meta"];
@@ -6633,7 +7101,11 @@ ${t.k}`;
     k2en: {},
     confirm: null,
     listening: false,
-    backup: null
+    backup: null,
+    quiz: null,
+    qpath: false,
+    pathSec: null,
+    pathUnit: null
   };
   var ctl = null;
   var needsRender = false;
@@ -6690,7 +7162,7 @@ ${t.k}`;
     return Math.round(s.reduce((t, x) => t + LV.indexOf(x.lv), 0) / s.length);
   }
   function streak() {
-    const days = /* @__PURE__ */ new Set([...attempts().map((a) => a.date), ...mocks().map((m) => m.date)]);
+    const qd = QZ().days, days = /* @__PURE__ */ new Set([...attempts().map((a) => a.date), ...mocks().map((m) => m.date), ...Object.keys(qd).filter((k2) => qd[k2][0] > 0)]);
     let k = today(), n = 0;
     if (!days.has(k)) k = addDays(k, -1);
     while (days.has(k)) {
@@ -6699,6 +7171,8 @@ ${t.k}`;
     }
     return n;
   }
+  var QZ = () => quizDoc(S.meta.quiz);
+  var saveQuiz = (d) => put("meta", "quiz", { ...d, at: Date.now() });
   var knownMap = () => S.meta.expr && S.meta.expr.known || {};
   var curRound = () => plan(today()).round || 0;
   var rOf = (q) => q && q.round || 0;
@@ -7505,19 +7979,19 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
   }
   function koDictHtml(text, kind, id) {
     if (!HANGUL.test(text)) return "";
-    const pick = (from, en, whole) => `<button type="button" class="btn sm kdpick" data-act="ko2enPick" data-t="${id}" data-en="${esc(en)}" data-ko="${esc(from)}"${whole ? ' data-whole="1"' : ""}>${esc(from)} → <span class="en" lang="en">${esc(en)}</span></button>`;
-    const H = kind && kind !== "x" ? hintsFor(text, kind) : [], seen = H.map((h) => h.en), out = H.map((h) => pick(h.from, h.en, true));
+    const pick2 = (from, en, whole) => `<button type="button" class="btn sm kdpick" data-act="ko2enPick" data-t="${id}" data-en="${esc(en)}" data-ko="${esc(from)}"${whole ? ' data-whole="1"' : ""}>${esc(from)} → <span class="en" lang="en">${esc(en)}</span></button>`;
+    const H = kind && kind !== "x" ? hintsFor(text, kind) : [], seen = H.map((h) => h.en), out = H.map((h) => pick2(h.from, h.en, true));
     if (id !== "answer") phraseHints(text).forEach((h) => {
       if (out.length < 3 && seen.indexOf(h.en) < 0) {
         seen.push(h.en);
-        out.push(pick(h.from, h.en, true));
+        out.push(pick2(h.from, h.en, true));
       }
     });
     const mixed = /[A-Za-z]/.test(text);
     koWords(text, mixed).map((h) => mixed ? { from: h.from, en: h.en.replace(/^(?:with|at|in|on|by|to|for|from) /, "") } : h).filter((h) => id === "answer" || !/^(?:it|i|they|there|we|he|she)\b/i.test(h.en)).forEach((h) => {
       if (out.length < 3 && seen.indexOf(h.en) < 0) {
         seen.push(h.en);
-        out.push(pick(h.from, h.en, false));
+        out.push(pick2(h.from, h.en, false));
       }
     });
     return out.length ? `<span class="kdl">사전</span>${out.join("")}` : "";
@@ -7754,6 +8228,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     const cta = pl.kind === "mock" ? done ? "완료 · 한 번 더 보기" : "미니 모의고사 시작" : done ? "완료 · 다시 하기" : r && at > 0 ? `이어서 하기 · ${at + 1}/${n}` : "오늘 레슨 시작";
     const mins = pl.kind === "mock" ? "약 8분" : pl.kind === "diag" ? "약 10분" : "약 35분";
     return `<section class="hero"><div class="hero-top">${ring(p, done)}<div class="plan"><p class="eyebrow">${dateLabel(k)}</p><h1>${esc(pl.type)}</h1><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div></div><button class="btn primary big" data-act="openDay" data-k="${k}">${cta}</button><p class="hint centertext">${mins} · ${where}</p></section>
+  ${quizCard()}
   ${weekPath(k)}
   <section class="hero slim"><div class="plan"><p class="eyebrow">표현 복습 · 외운 표현 ${knownCount()}</p><p class="cardtitle">뜻을 보고 영어로 말하기</p></div><button class="btn big" data-act="startReview">표현 6개 복습하기</button></section>
   <details class="course"><summary>8주 과정 보기${pl.C ? ` · 지금 사이클 ${pl.C}/8` : ""}</summary><ol>${TOPICS.map((T, i) => `<li class="${pl.C === i + 1 ? "cur" : ""}"><b>${esc(T.ko)}</b><span>돌발 ${esc(T.a.ko)}, ${esc(T.b.ko)} · 롤플레이 ${esc(T.rp.ko)}</span></li>`).join("")}</ol><p class="hint coursenote">8주를 마치면 같은 질문이 새 문형과 새 표현으로 바뀌어 다시 나옵니다. ${pl.round ? `지금은 변형 ${pl.round}회차이고, ` : ""}다음 회차는 ${dateLabel(nextRound)}에 시작합니다. 답변 탭에서 미리 볼 수 있습니다.</p></details>`;
@@ -8096,6 +8571,192 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     return `<div class="player"><div class="pbar"><button class="x" data-act="pClose" aria-label="닫기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="레슨 진행" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${P.i + 1}" aria-valuetext="${n}단계 중 ${P.i + 1}단계"><i style="width:${(n > 1 ? P.i / (n - 1) : 1) * 100}%"></i></div><span class="pcount">${P.i + 1}/${n}</span></div>
   <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="레슨 내용">${stages}${r.body}</div><div class="pfoot">${r.foot}</div></div>`;
   }
+  var qzToday = (d) => d.days[today()] || [0, 0, 0];
+  var qzDue = (d) => dueOf(d.rv, today());
+  var stageDots = (n, cur = -1) => `<span class="sdots" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i < n ? "on" : i === cur ? "cur" : ""}"></i>`).join("")}</span>`;
+  function goalRing(n, goal) {
+    const C = 2 * Math.PI * 17, p = Math.max(0, Math.min(1, n / goal));
+    return `<svg class="ring gring" viewBox="0 0 44 44" role="img" aria-label="오늘 퀴즈 ${n}회, 목표 ${goal}회"><circle cx="22" cy="22" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="22" cy="22" r="17" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${Math.min(n, goal)}/${goal}</text></svg>`;
+  }
+  function quizCard() {
+    const d = QZ(), nx = nextUp(d.u, today()), n = qzToday(d)[0], due = qzDue(d).length, met = n >= d.goal, u = nx ? unitOf(nx.qk) : null;
+    const sub = u && nx ? `${nx.today ? "오늘 레슨의 문장" : "학습 길"} · ${nx.stage + 1}단계 ${STAGE_NAMES[nx.stage]}` : due ? "틀린 문장을 다시 풀어요" : "학습 길에서 다시 풀 단계를 골라 보세요";
+    const act = u ? "qzStart" : due ? "qzReview" : "pathOpen", label = u ? met ? "한 번 더 풀기" : n ? "이어서 풀기" : "퀴즈 시작" : due ? `틀린 문장 복습 · ${due}개` : "학습 길 보기";
+    return `<section class="hero slim quizcard" aria-label="5분 퀴즈"><div class="qchead"><div class="plan"><p class="eyebrow">5분 퀴즈 · 레슨 전에 문장 익히기</p><p class="cardtitle">${u ? esc(unitName(u)) : "모든 단계를 끝냈어요"}</p><p class="sub">${sub}${u && nx ? stageDots(nx.stage, nx.stage) : ""}</p></div>${goalRing(n, d.goal)}</div>
+  <button class="btn big${met ? "" : " primary"}" data-act="${act}">${label}</button>
+  <p class="qcmeta"><span>연속 <b>${streak()}</b>일</span><span>${met ? "오늘 목표 달성" : `오늘 목표 ${d.goal}회`}</span>${due ? `<span>복습 <b>${due}</b>개</span>` : ""}<button class="link" data-act="pathOpen">학습 길 보기</button></p></section>`;
+  }
+  var askLine = (qk) => {
+    const T = thinkOf(qk);
+    return T ? T.ask.join(", ") : "";
+  };
+  function unitRow(u, d, nextQk, todayQs) {
+    const st = Math.min(3, d.u[u.qk] || 0), isNext = nextQk === u.qk, open = ui.pathUnit === u.qk;
+    const tag = st >= 3 ? "완료" : isNext ? "다음" : todayQs.has(u.qk) ? "오늘 레슨" : "";
+    return `<li><button class="node ${st >= 3 ? "done" : isNext ? "today" : "next"}" data-act="pathUnit" data-qk="${u.qk}" aria-expanded="${open}"><span class="dot">${st >= 3 ? ICON.check : `${st}/3`}</span><span class="nb"><b>${esc(unitName(u))}</b><span>${esc(askLine(u.qk) || u.label)}</span></span><span class="state">${tag}</span></button>
+  ${open ? `<div class="stagepick" role="group" aria-label="${esc(unitName(u))} 퀴즈 고르기">${STAGE_NAMES.map((nm, i) => `<button class="btn${i === Math.min(2, st) ? " primary" : ""}" data-act="qzUnit" data-qk="${u.qk}" data-s="${i}"><b>${i + 1}단계 ${nm}${i < st ? " · 끝냄" : ""}</b><span>${STAGE_HINT[i]}</span></button>`).join("")}</div>` : ""}</li>`;
+  }
+  function vPath() {
+    const d = QZ(), U = units(), k = today(), nx = nextUp(d.u, k), n = qzToday(d)[0], due = qzDue(d).length, todayQs = new Set(plan(k).qs.map((q) => q.qk));
+    const secs = Array.from(new Set(U.map((u) => u.sec))), cur = nx ? unitOf(nx.qk).sec : -1, openSec = typeof ui.pathSec === "number" ? ui.pathSec : cur;
+    let h = `<section class="plan pathpage"><button class="link backlink" data-act="pathClose">← 홈으로</button><p class="eyebrow">5분 퀴즈 · 학습 길</p><h1>단계를 하나씩 끝내요</h1><p class="sub">질문 하나가 단계 하나예요. 단계마다 퀴즈를 세 번 풉니다: ${STAGE_NAMES.join(" → ")}.</p></section>
+  <div class="tiles qstats"><div><b>${streak()}일</b><span>연속 학습</span></div><div><b>${n}회</b><span>오늘 퀴즈 · 목표 ${d.goal}회</span></div><div><b>${stagesDone(d.u)}/${U.length * 3}</b><span>끝낸 퀴즈</span></div><div><b>${due}</b><span>복습할 문장</span></div></div>
+  <div class="goalrow"><span id="goalh">하루 목표</span><div class="chips" role="radiogroup" aria-labelledby="goalh">${[1, 2, 3].map((g) => `<button type="button" role="radio" aria-checked="${d.goal === g}" class="${d.goal === g ? "on" : ""}" data-act="qzGoal" data-n="${g}">퀴즈 ${g}회</button>`).join("")}</div></div>
+  ${due ? `<button class="btn big" data-act="qzReview">틀린 문장 복습 · ${due}개</button><p class="hint centertext">틀린 문장은 다음 날, 맞히면 3일, 7일, 14일 뒤에 다시 나옵니다. 퀴즈를 풀 때도 앞에 세 개까지 섞여 나와요.</p>` : ""}`;
+    secs.forEach((sec) => {
+      const list = U.filter((u) => u.sec === sec), done = list.reduce((t, u) => t + Math.min(3, d.u[u.qk] || 0), 0), open = sec === openSec;
+      h += `<section class="qsec${open ? " open" : ""}"><h2><button class="qsechead" data-act="pathSec" data-s="${sec}" aria-expanded="${open}"><span>${esc(secName(sec))}</span><span class="qsecn">${done}/${list.length * 3}</span></button></h2>${open ? `<ol class="path qpath">${list.map((u) => unitRow(u, d, nx ? nx.qk : "", todayQs)).join("")}</ol>` : ""}</section>`;
+    });
+    return h;
+  }
+  function startQuiz(qk, stage, mode) {
+    const d = QZ(), due = qzDue(d), listen = canSpeak();
+    const queue = mode === "review" ? buildReview(due, listen) : buildSession(qk || "", stage, { listen, rng: Math.random, due });
+    if (!queue.length) {
+      toast(mode === "review" ? "지금은 복습할 문장이 없어요." : "이 단계의 문제를 만들지 못했어요.");
+      return;
+    }
+    ui.quiz = { mode, qk, stage, queue, i: 0, total: queue.length, first: 0, wrong: [], right: [], t0: Date.now(), noSpeak: false, noListen: !listen, st: {}, prep: {}, checked: null, input: "", fin: null };
+    qzEnter();
+  }
+  function qzType(Q) {
+    const t = Q.queue[Q.i].type;
+    return t === "speak" && Q.noSpeak ? "tile" : t === "ltile" && Q.noListen ? "tile" : t === "lmean" && Q.noListen ? "mean" : t;
+  }
+  function qzEnter() {
+    const Q = ui.quiz;
+    if (!Q) return;
+    hush();
+    stopMic();
+    Q.prep = prepEx({ ...Q.queue[Q.i], type: qzType(Q) }, Math.random);
+    Q.st = { sel: [], pick: -1, l: -1, r: -1, done: [], miss: 0, bad: null, shown: false, lost: [] };
+    Q.checked = null;
+    Q.input = "";
+    ui.confirm = null;
+    render(true);
+    scrollTop();
+    const pb = $("#pbody");
+    if (pb) pb.focus({ preventScroll: true });
+  }
+  function qzPaint(sel = "") {
+    const Q = ui.quiz, w = $("#qzwork"), f = $("#qzfoot");
+    if (!Q || Q.fin || !w || !f) {
+      render(true);
+      return;
+    }
+    w.innerHTML = qzWork(Q);
+    f.innerHTML = qzFoot(Q);
+    markLang(w);
+    markLang(f);
+    syncPlaying();
+    const t = sel ? view.querySelector(sel) : null;
+    if (t && !t.disabled) t.focus({ preventScroll: true });
+  }
+  function qzCanCheck() {
+    const Q = ui.quiz, b = $("#qzcheck");
+    if (Q && b && qzType(Q) === "speak") b.disabled = !String(Q.input || "").trim();
+  }
+  var PRAISE = ["정답이에요", "맞았어요", "좋아요", "잘했어요"];
+  var FB_OK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  var FB_NO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+  function qzWork(Q) {
+    const ex = Q.queue[Q.i], type = qzType(Q), it = ex.item, P = Q.prep, St = Q.st, C = Q.checked, lock = C ? " disabled" : "";
+    const play = (text) => `<div class="qzplay"><button class="playbig small" data-act="speak" data-text="${esc(text)}" aria-label="문장 듣기">${ICON.play}</button><p class="hint centertext" data-playhint>눌러서 듣기</p>${C ? "" : '<button type="button" class="link" data-act="qzNoListen">지금은 들을 수 없어요</button>'}</div>`;
+    if (type === "pairs") {
+      const left = P.left || [], right = P.rightCol || [], done = St.done, enDone = (e) => done.some((k) => P.map[k] === e);
+      const btn = (side, i, text, dn, en) => {
+        const on = (side === "l" ? St.l : St.r) === i, bad = St.bad && St.bad[side === "l" ? 0 : 1] === i;
+        return `<button type="button" class="qpair${en ? " en" : ""}${on ? " on" : ""}${dn ? " done" : ""}${bad ? " bad" : ""}" data-act="qzPair" data-side="${side}" data-i="${i}" aria-pressed="${on}"${dn ? " disabled" : ""}${en ? "" : ' lang="ko"'}>${esc(text)}</button>`;
+      };
+      return `<div class="qzpairs"><div class="col" role="group" aria-label="한국어 뜻">${left.map((k, i) => btn("l", i, k, done.indexOf(k) >= 0, false)).join("")}</div><div class="col" role="group" aria-label="영어 표현">${right.map((e, i) => btn("r", i, e, enDone(e), true)).join("")}</div></div><p class="hint centertext">${done.length}/${left.length}쌍</p>`;
+    }
+    if (type === "whole") {
+      const L = P.lines || [];
+      return `<ol class="qzwhole">${L.map((l) => `<li><b>${esc(l.name)}</b><span lang="ko">${esc(l.ko)}</span>${St.shown ? `<span class="en">${esc(l.en)}</span>` : ""}</li>`).join("")}</ol>${St.shown ? `<p class="row centerrow">${listenBtn(P.full || "")}</p><p class="hint centertext">진한 잇는 말까지 넣어 이어 말했는지 견줘 보세요.</p>` : '<p class="hint centertext">한글만 보고 처음부터 끝까지 소리 내어 말한 뒤, 답을 확인하세요.</p>'}`;
+    }
+    if (!it) return "";
+    const ko = `<p class="qzko" lang="ko">${esc(it.ko)}</p>`;
+    if (type === "tile" || type === "ltile") {
+      const sel = St.sel, tiles = P.tiles || [];
+      return `${type === "ltile" ? play(it.en) : ko}
+    <div class="qzline${C ? C.ok ? " ok" : " no" : ""}" role="group" aria-label="내가 만든 문장">${sel.length ? sel.map((ti, k) => `<button type="button" class="qtile en on" data-act="qzUntile" data-k="${k}"${lock}>${esc(tiles[ti])}</button>`).join("") : '<span class="qzph">아래 낱말을 차례로 누르세요</span>'}</div>
+    <div class="qzbank" role="group" aria-label="낱말 조각">${tiles.map((t, ti) => sel.indexOf(ti) >= 0 ? `<span class="qtile en ghost" aria-hidden="true"><i>${esc(t)}</i></span>` : `<button type="button" class="qtile en" data-act="qzTile" data-i="${ti}"${lock}>${esc(t)}</button>`).join("")}</div>`;
+    }
+    if (type === "mean" || type === "lmean" || type === "cloze") {
+      const head = type === "lmean" ? play(it.en) : type === "mean" ? `<p class="qzen en">${esc(it.en)}</p>${canSpeak() ? `<p class="row centerrow">${listenBtn(it.en)}</p>` : ""}` : `<p class="qzcloze en"><span class="prev">${esc(it.prev)}</span> <span class="gap${C ? " filled" : ""}">${C ? esc(it.conn) : '<span class="sr">빈칸</span>'}</span> ${esc(it.rest)}</p><p class="qzuse"><b>쓰임</b>${esc(it.use)}</p>`;
+      return `${head}<div class="qzopts" role="radiogroup" aria-label="보기">${(P.opts || []).map((o, i) => `<button type="button" role="radio" aria-checked="${St.pick === i}" class="qopt${St.pick === i ? " on" : ""}${C ? i === P.right ? " right" : St.pick === i ? " wrong" : "" : ""}" data-act="qzPick" data-i="${i}"${lock}><span class="qn" aria-hidden="true">${i + 1}</span><span class="${type === "cloze" ? "en" : ""}"${type === "cloze" ? "" : ' lang="ko"'}>${esc(o)}</span></button>`).join("")}</div>`;
+    }
+    const mic = caps.dict ? `<div class="micwrap"><button class="micbig${ui.listening ? " on" : ""}" id="mic" data-act="mic" aria-pressed="${ui.listening}" aria-label="마이크로 말하기"${lock}>${ICON.mic}</button><span class="hint" id="mictext">${ui.listening ? "듣는 중 · 눌러서 멈춤" : "눌러서 말하기"}</span></div>` : "";
+    return `${ko}${mic}<label class="sr" for="answer">영어로 말하거나 적기</label><textarea id="answer" class="en qzin" lang="en" rows="2" data-draft="@quiz" placeholder="${caps.dict ? "마이크로 말하거나 여기에 적으세요" : "영어로 적으세요. 키보드의 마이크 키로 말해도 됩니다"}" autocomplete="off" autocapitalize="sentences" spellcheck="false"${C ? " readonly" : ""}>${esc(Q.input)}</textarea>${C ? "" : '<button type="button" class="link qzskip" data-act="qzNoSpeak">지금은 말하기 어려워요 · 낱말 놓기로 바꾸기</button>'}`;
+  }
+  function qzFoot(Q) {
+    const ex = Q.queue[Q.i], type = qzType(Q), St = Q.st, C = Q.checked, last = Q.i === Q.queue.length - 1, it = ex.item;
+    if (C) {
+      const head = C.ok ? C.accepted ? "정답으로 처리했어요" : type === "pairs" ? St.miss ? `${St.miss}번 틀렸지만 모두 맞췄어요` : "모두 맞췄어요" : PRAISE[Q.i % PRAISE.length] : "정답은 이거예요";
+      const ans = it && !(type === "tile" && C.ok && !C.accepted) ? `<p class="en qzans">${esc(it.en)}</p><p class="qzansko" lang="ko">${type === "cloze" ? `${esc(it.conn)} · ${esc(it.use)}` : esc(it.ko)}</p>` : "";
+      const lost = St.lost || [], miss = !C.ok && type === "speak" && lost.length && lost.length <= 4 ? `<p class="qzmiss">빠진 말 <span class="en">${lost.map(esc).join(", ")}</span></p>` : "";
+      const accept = !C.ok && (type === "tile" || type === "ltile" || type === "speak") ? '<button type="button" class="link" data-act="qzAccept">내 답도 맞아요</button>' : "";
+      const row = (it && canSpeak() ? listenBtn(it.en) : "") + accept;
+      return `<div class="qzfb ${C.ok ? "ok" : "no"}" role="status"><p class="qzfbh">${C.ok ? FB_OK : FB_NO}<span>${head}</span></p>${ans}${miss}${row ? `<p class="row qzfbrow">${row}</p>` : ""}</div><button class="btn primary" id="qznext" data-act="qzNext">${last ? "결과 보기" : "계속"}</button>`;
+    }
+    if (type === "whole") return St.shown ? '<div class="qzrate" role="group" aria-label="얼마나 막힘 없이 말했나요?"><button class="btn" data-act="qzRate" data-r="0">많이 막혔어요</button><button class="btn" data-act="qzRate" data-r="1">조금 막혔어요</button><button class="btn primary" data-act="qzRate" data-r="2">술술 나왔어요</button></div>' : '<button class="btn primary" id="qzcheck" data-act="qzShow">말했어요 · 답 보기</button>';
+    if (type === "pairs") return '<button class="btn primary" id="qzcheck" disabled>짝을 모두 맞추면 넘어가요</button>';
+    const can = type === "speak" ? !!String(Q.input || "").trim() : type === "tile" || type === "ltile" ? St.sel.length > 0 : St.pick >= 0;
+    return `<button class="btn primary" id="qzcheck" data-act="qzCheck"${can ? "" : " disabled"}>확인</button>`;
+  }
+  function qzSettle(ok, credit = ok) {
+    const Q = ui.quiz, ex = Q.queue[Q.i], id = ex.item ? ex.item.id : "", had = !!id && Q.wrong.indexOf(id) >= 0;
+    if (!ex.retry && credit) Q.first++;
+    if (ok) {
+      if (ex.review && id && !had) Q.right.push(id);
+    } else {
+      if (id && !had) Q.wrong.push(id);
+      if (!ex.retry && id) Q.queue.push({ ...ex, retry: true, review: false });
+    }
+    Q.checked = { ok, had };
+  }
+  function qzFinish() {
+    const Q = ui.quiz, d = QZ(), k = today();
+    let grad = 0;
+    Q.wrong.forEach((id) => rvWrong(d.rv, id, k));
+    Q.right.forEach((id) => {
+      if (Q.wrong.indexOf(id) < 0 && d.rv[id]) {
+        rvRight(d.rv, id, k);
+        if (!d.rv[id]) grad++;
+      }
+    });
+    if (Q.mode === "unit" && Q.qk) d.u[Q.qk] = Math.max(d.u[Q.qk] || 0, Math.min(3, Q.stage + 1));
+    const day = d.days[k] || [0, 0, 0];
+    d.days[k] = [day[0] + 1, day[1] + Q.first, day[2] + Q.total];
+    saveQuiz(d);
+    Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1e3), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN: day[0] + 1, goal: d.goal, goalNow: day[0] < d.goal && day[0] + 1 >= d.goal, next: nextUp(d.u, k) };
+    hush();
+    stopMic();
+    render(true);
+    scrollTop();
+    const pb = $("#pbody");
+    if (pb) pb.focus({ preventScroll: true });
+  }
+  function vQuizDone(Q) {
+    const F = Q.fin, u = Q.qk ? unitOf(Q.qk) : null, st = u ? Math.min(3, QZ().u[u.qk] || 0) : 0, k = today(), toLesson = F.dayN >= F.goal && !lessonDone(k) && plan(k).kind !== "mock";
+    const nextBtn = F.next ? `<button class="btn${toLesson ? "" : " primary"}" data-act="qzStart">다음 퀴즈</button>` : "";
+    return `<div class="player quiz"><div class="pbar"><button class="x" data-act="qzHome" aria-label="닫기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="퀴즈 진행" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="모두 풀었습니다"><i style="width:100%"></i></div><span class="pcount">끝</span></div>
+  <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="퀴즈 결과"><div class="center lead"><div class="donering good">${ICON.check}</div><h1 class="ptitle">${Q.mode === "review" ? "복습 완료" : "퀴즈 완료"}</h1>${u ? `<p class="sub">${esc(unitName(u))} · ${st}/3단계 ${stageDots(st)}</p>` : ""}</div>
+  <div class="tiles"><div><b>${F.acc}%</b><span>한 번에 맞힌 비율</span></div><div><b>${fmt(F.secs)}</b><span>걸린 시간</span></div><div><b>${F.streak}일</b><span>연속 학습</span></div><div><b>${F.dayN}회</b><span>오늘 퀴즈 · 목표 ${F.goal}회</span></div></div>
+  ${F.goalNow ? '<p class="goalmet">오늘 목표를 채웠어요</p>' : ""}
+  <p class="hint centertext">${F.wrongN ? `틀린 문장 ${F.wrongN}개는 내일 다시 나와요. 맞히면 3일, 7일, 14일 뒤에 한 번씩 더 확인합니다.` : "틀린 문장 없이 끝냈어요."}${F.gradN ? ` 복습을 마친 문장 ${F.gradN}개.` : ""}</p>
+  ${toLesson ? '<p class="hint centertext">문장이 입에 붙었을 때 오늘 레슨에서 길게 말해 보세요.</p>' : ""}</div>
+  <div class="pfoot"><button class="btn side" data-act="qzHome">홈으로</button>${nextBtn}${toLesson ? `<button class="btn primary" data-act="qzLesson">오늘 레슨 하기</button>` : ""}</div></div>`;
+  }
+  function vQuiz() {
+    const Q = ui.quiz;
+    if (Q.fin) return vQuizDone(Q);
+    const ex = Q.queue[Q.i], n = Q.queue.length, u = unitOf(ex.item && ex.item.qk || ex.qk || Q.qk || "");
+    const rv = ex.review || Q.mode === "review" && !ex.retry, tag = rv ? "복습" : ex.retry ? "다시 풀기" : STAGE_NAMES[Q.stage];
+    return `<div class="player quiz"><div class="pbar"><button class="x" data-act="qzClose" aria-label="퀴즈 그만두기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="퀴즈 진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${Q.i}" aria-valuetext="${n}문제 중 ${Q.i + 1}번째"><i style="width:${Q.i / n * 100}%"></i></div><span class="pcount">${Q.i + 1}/${n}</span></div>
+  <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="퀴즈 문제"><p class="eyebrow"><b class="qztag${rv ? " rv" : ex.retry ? " rt" : ""}">${tag}</b>${u ? ` · ${esc(unitName(u))}` : ""}</p><h1 class="ptitle qzask">${EX_ASK[qzType(Q)]}</h1><div id="qzwork" class="qzwork">${qzWork(Q)}</div><p class="sr" id="exlive" aria-live="polite"></p></div>
+  <div class="pfoot qzfoot" id="qzfoot">${qzFoot(Q)}</div></div>`;
+  }
   function vHistory() {
     const H = ui.hist;
     if (H.open && attemptsOf(H.open).length) return vDetail(H.open);
@@ -8393,7 +9054,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
   }
   function renderChrome() {
     const e = Math.max(1, estLevel());
-    document.body.classList.toggle("playing", !!(ui.player || ui.mock));
+    document.body.classList.toggle("playing", !!(ui.player || ui.mock || ui.quiz));
     $("#ladder").innerHTML = ["IM2", "IM3", "IH", "AL"].map((l, i) => `<span class="cell ${i === e - 1 ? "on" : ""} ${l === "AL" ? "goal" : ""}"><small>${i === e - 1 ? "현재" : l === "AL" ? "목표" : ""}</small><b>${l}</b></span>`).join("") + '<span class="sr">· 등급 안내 보기</span>';
     const sheet = $("#sheet");
     if (sheet) {
@@ -8420,7 +9081,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     renderChrome();
     const t = ui.tab;
     const pb0 = $("#pbody"), y = pb0 ? pb0.scrollTop : 0;
-    view.innerHTML = ui.player ? vPlayer() : ui.mock ? vMockRun(ui.mock) : t === "history" ? vHistory() : t === "stories" ? vStories() : t === "weak" ? vWeak() : t === "mock" ? vMock() : vHome();
+    view.innerHTML = ui.quiz ? vQuiz() : ui.player ? vPlayer() : ui.mock ? vMockRun(ui.mock) : t === "history" ? vHistory() : t === "stories" ? vStories() : t === "weak" ? vWeak() : t === "mock" ? vMock() : ui.qpath ? vPath() : vHome();
     markLang(view);
     fitTas();
     if (y) {
@@ -8510,6 +9171,11 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
   function setDraft(key, val) {
     if (key === "@mock") {
       if (ui.mock) ui.mock.ans[ui.mock.i] = val;
+    } else if (key === "@quiz") {
+      if (ui.quiz) {
+        ui.quiz.input = val;
+        qzCanCheck();
+      }
     } else {
       ui.drafts[key] = val;
       if (val && !ui.t0[key]) ui.t0[key] = Date.now();
@@ -8697,6 +9363,226 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
       if (q) startSingle(q, { typeKo: pl.type, topicKo: pl.topic, group: pl.group });
     },
     // 홈
+    // 5분 퀴즈
+    qzStart() {
+      const d = QZ(), nx = nextUp(d.u, today());
+      if (nx) startQuiz(nx.qk, nx.stage, "unit");
+      else if (qzDue(d).length) startQuiz(null, 0, "review");
+      else {
+        ui.quiz = null;
+        ui.qpath = true;
+        render(true);
+        scrollTop();
+      }
+    },
+    qzUnit(b) {
+      startQuiz(b.dataset.qk, +b.dataset.s || 0, "unit");
+    },
+    qzReview() {
+      startQuiz(null, 0, "review");
+    },
+    qzTile(b) {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      const i = +b.dataset.i;
+      if (Q.st.sel.indexOf(i) < 0) Q.st.sel.push(i);
+      qzPaint(Q.st.sel.length < Q.prep.tiles.length ? ".qzbank button.qtile" : "#qzcheck");
+    },
+    qzUntile(b) {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      const k = +b.dataset.k;
+      Q.st.sel.splice(k, 1);
+      qzPaint(Q.st.sel.length ? `.qzline .qtile:nth-child(${Math.min(k + 1, Q.st.sel.length)})` : ".qzbank button.qtile");
+    },
+    qzPick(b) {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      Q.st.pick = +b.dataset.i;
+      qzPaint(`[data-act="qzPick"][data-i="${Q.st.pick}"]`);
+    },
+    /** 짝 맞추기: 왼쪽과 오른쪽을 하나씩 고르면 바로 맞는지 봅니다. */
+    qzPair(b) {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      const St = Q.st, P = Q.prep, side = b.dataset.side, i = +b.dataset.i;
+      St.bad = null;
+      if (side === "l") St.l = St.l === i ? -1 : i;
+      else St.r = St.r === i ? -1 : i;
+      let focus = `[data-act="qzPair"][data-side="${side}"][data-i="${i}"]`;
+      if (St.l >= 0 && St.r >= 0) {
+        const k = P.left[St.l], e = P.rightCol[St.r];
+        if (P.map[k] === e) {
+          St.done.push(k);
+          live(`${k}, ${e}. 맞았어요.`);
+          focus = ".qpair:not([disabled])";
+        } else {
+          St.miss++;
+          St.bad = [St.l, St.r];
+          live("짝이 아니에요. 다시 골라 보세요.");
+        }
+        St.l = -1;
+        St.r = -1;
+      }
+      if (St.done.length >= P.left.length) {
+        qzSettle(true, St.miss <= 1);
+        render(true);
+        const nb = $("#qznext");
+        if (nb) nb.focus({ preventScroll: true });
+        return;
+      }
+      qzPaint(focus);
+    },
+    async qzCheck() {
+      const Q = ui.quiz;
+      if (!Q || Q.checked || Q.fin) return;
+      const ex = Q.queue[Q.i], type = qzType(Q), P = Q.prep, St = Q.st, it = ex.item;
+      let ok = false;
+      if (type === "pairs" || type === "whole" || !it) return;
+      if (type === "tile" || type === "ltile") {
+        if (!St.sel.length) return;
+        ok = tileOk(St.sel.map((i) => P.tiles[i]), P.answer);
+      } else if (type === "speak") {
+        await endMic();
+        const ta = $("#answer");
+        if (ta) Q.input = ta.value;
+        if (!String(Q.input || "").trim()) return;
+        const sc = speakScore(it.en, Q.input);
+        ok = sc.ok;
+        St.lost = sc.miss;
+      } else {
+        if (St.pick < 0) return;
+        ok = St.pick === P.right;
+      }
+      if (ui.quiz !== Q || Q.checked) return;
+      qzSettle(ok);
+      hush();
+      render(true);
+      const nb = $("#qznext");
+      if (nb) nb.focus({ preventScroll: true });
+      live(ok ? "정답이에요." : `틀렸어요. 정답은 ${it.en}`);
+    },
+    qzNext() {
+      const Q = ui.quiz;
+      if (!Q || !Q.checked || Q.fin) return;
+      if (Q.i >= Q.queue.length - 1) {
+        qzFinish();
+        return;
+      }
+      Q.i++;
+      qzEnter();
+    },
+    /** 낱말 순서가 달라도 맞는 문장이거나 받아쓰기가 틀렸을 때: 정답으로 고쳐 적습니다. */
+    qzAccept() {
+      const Q = ui.quiz, C = Q && Q.checked;
+      if (!C || C.ok) return;
+      const ex = Q.queue[Q.i], id = ex.item ? ex.item.id : "", last = Q.queue[Q.queue.length - 1];
+      if (!ex.retry && last !== ex && last.retry && last.item && last.item.id === id) Q.queue.pop();
+      if (!C.had) {
+        const w = Q.wrong.indexOf(id);
+        if (w >= 0) Q.wrong.splice(w, 1);
+        if (ex.review && id) Q.right.push(id);
+      }
+      if (!ex.retry) Q.first++;
+      Q.checked = { ok: true, accepted: true, had: C.had };
+      render(true);
+      const nb = $("#qznext");
+      if (nb) nb.focus({ preventScroll: true });
+    },
+    qzNoSpeak() {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      Q.noSpeak = true;
+      qzEnter();
+      toast("이번 퀴즈의 말하기 문제는 낱말 놓기로 바꿨어요.");
+    },
+    qzNoListen() {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      Q.noListen = true;
+      qzEnter();
+      toast("이번 퀴즈의 듣기 문제는 글로 바꿨어요.");
+    },
+    qzShow() {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      Q.st.shown = true;
+      qzPaint('[data-act="qzRate"][data-r="2"]');
+      const pb = $("#pbody");
+      if (pb) pb.scrollTop = 0;
+    },
+    qzRate(b) {
+      const Q = ui.quiz;
+      if (!Q || Q.checked) return;
+      const r = +b.dataset.r;
+      qzSettle(true, r >= 1);
+      A3.qzNext();
+    },
+    qzClose() {
+      const Q = ui.quiz;
+      if (!Q) return;
+      if (Q.i === 0 && !Q.checked || ui.confirm === "qzquit") {
+        ui.confirm = null;
+        A3.qzHome();
+        return;
+      }
+      ui.confirm = "qzquit";
+      setTimeout(() => {
+        if (ui.confirm === "qzquit") ui.confirm = null;
+      }, 4e3);
+      toast("한 번 더 누르면 그만둡니다. 이번 퀴즈는 기록되지 않아요.");
+    },
+    qzHome() {
+      hush();
+      stopMic();
+      ui.quiz = null;
+      render(true);
+      scrollTop();
+    },
+    qzLesson() {
+      hush();
+      stopMic();
+      ui.quiz = null;
+      ui.qpath = false;
+      startLesson(today());
+    },
+    qzGoal(b) {
+      const d = QZ(), n = +b.dataset.n;
+      if (n >= 1 && n <= 3 && n !== d.goal) {
+        d.goal = n;
+        saveQuiz(d);
+      }
+      render(true);
+      const f = $(`[data-act="qzGoal"][data-n="${n}"]`);
+      if (f) f.focus({ preventScroll: true });
+    },
+    pathOpen() {
+      ui.qpath = true;
+      ui.pathSec = null;
+      ui.pathUnit = null;
+      if (ui.tab !== "today") go("today");
+      else render(true);
+      scrollTop();
+    },
+    pathClose() {
+      ui.qpath = false;
+      render(true);
+      scrollTop();
+    },
+    pathSec(b) {
+      const s = +b.dataset.s, cur = b.getAttribute("aria-expanded") === "true";
+      ui.pathSec = cur ? -9 : s;
+      render(true);
+      const f = $(`[data-act="pathSec"][data-s="${s}"]`);
+      if (f) f.focus({ preventScroll: true });
+    },
+    pathUnit(b) {
+      const qk = b.dataset.qk;
+      ui.pathUnit = ui.pathUnit === qk ? null : qk;
+      render(true);
+      const f = $(`[data-act="pathUnit"][data-qk="${qk}"]`);
+      if (f) f.focus({ preventScroll: true });
+    },
     openDay(b) {
       startLesson(b.dataset.k);
     },
@@ -8914,7 +9800,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
       const st = P.steps[P.i], q = st && st.q;
       if (!q || st.t !== "short") return;
       const memo2 = planMemo(P, q), B0 = bdState(P, q);
-      const prevK = P.en && P.en[q.qk], norm2 = (x) => str(x, 160).replace(/\s+/g, " ").trim(), prev = prevK ? memo2.map((_, i) => norm2(prevK.lines[i])) : [];
+      const prevK = P.en && P.en[q.qk], norm3 = (x) => str(x, 160).replace(/\s+/g, " ").trim(), prev = prevK ? memo2.map((_, i) => norm3(prevK.lines[i])) : [];
       const drafts2 = memo2.map((_, i) => {
         const v = bShort(B0, i);
         return HANGUL.test(v) ? v : prevK && prevK.dr && prevK.dr[i] && prev[i] && v === prev[i] ? str(prevK.dr[i], 160) : "";
@@ -9882,6 +10768,33 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
       if (d && d.scrollIntoView) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   });
+  $("#tabs").addEventListener("click", (e) => {
+    const a = e.target.closest("a");
+    if (a && a.dataset.tab === "today" && ui.tab === "today" && ui.qpath) {
+      ui.qpath = false;
+      render(true);
+      scrollTop();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    const Q = ui.quiz;
+    if (!Q || Q.fin || ui.sheet || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target, tag = t && t.tagName, typing = tag === "TEXTAREA" || tag === "INPUT";
+    if (e.key === "Enter") {
+      if (tag === "BUTTON" || tag === "A") return;
+      e.preventDefault();
+      if (Q.checked) A3.qzNext();
+      else A3.qzCheck();
+      return;
+    }
+    if (typing || Q.checked) return;
+    const n = "123".indexOf(e.key), type = qzType(Q);
+    if (n >= 0 && (type === "mean" || type === "lmean" || type === "cloze") && Q.prep.opts && n < Q.prep.opts.length) {
+      e.preventDefault();
+      Q.st.pick = n;
+      qzPaint(`[data-act="qzPick"][data-i="${n}"]`);
+    }
+  });
   function route() {
     const h = location.hash.slice(1);
     ui.tab = ["today", "history", "stories", "weak", "mock"].includes(h) ? h : "today";
@@ -9896,6 +10809,8 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     hush();
     if (ui.shadow) ui.shadow.playing = false;
     if (ui.player) closePlayer();
+    ui.quiz = null;
+    ui.qpath = false;
     route();
     render(true);
     scrollTop();
@@ -9908,7 +10823,10 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     try {
       d.onPartial(({ text }) => {
         const ta = $("#answer");
-        if (ta) ta.value = join(micBase, text);
+        if (ta) {
+          ta.value = join(micBase, text);
+          if (ta.dataset.draft === "@quiz") setDraft("@quiz", ta.value);
+        }
       });
       d.onFinal(({ text }) => {
         micBase = join(micBase, text);
@@ -9926,6 +10844,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
           const ta = $("#answer"), k = ta && ta.dataset.draft;
           if (k === "@mock") {
             if (ui.mock) ui.mock.spoken[ui.mock.i] = true;
+          } else if (k === "@quiz") {
           } else if (k) {
             ui.spoken[k] = true;
             if (!ui.t0[k]) ui.t0[k] = Date.now();
