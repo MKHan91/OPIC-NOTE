@@ -826,10 +826,10 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px}
 .mhead h2{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
 .mhead .link{min-height:36px;font-size:13.5px}
-.mseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:15px;background:color-mix(in srgb,var(--line) 55%,var(--bg))}
+.mseg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:15px;background:color-mix(in srgb,var(--line) 55%,var(--bg))}
 .mseg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:54px;padding:7px 8px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font-family:var(--ui);cursor:pointer;min-width:0}
-.mseg button b{font-size:15px;font-weight:600;color:var(--ink)}
-.mseg button span{font-size:12.5px}
+.mseg button b{font-size:14.5px;font-weight:600;color:var(--ink);white-space:nowrap}
+.mseg button span{font-size:12px;white-space:nowrap}
 .mseg button.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .mseg button.on b{color:var(--accent)}
 .mseg button.on b::before{content:"✓ ";font-weight:700}
@@ -861,3 +861,57 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .bars7 li.today .d{color:var(--ink);font-weight:700}
 .goalmet.mark{background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 86%,var(--ink))}
 .goalmet+.goalmet{margin-top:-4px}
+/* ---------- 훈련 길 ---------- */
+.drills{list-style:none;counter-reset:dr;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.drills li{counter-increment:dr;position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px 11px 46px;display:flex;flex-direction:column;gap:2px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+.drills li::before{content:counter(dr);position:absolute;left:12px;top:11px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:600 12.5px var(--mono)}
+.drills .dh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.drills b{font-size:15px;font-weight:600;color:var(--ink)}
+.aimtag{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:var(--bg);white-space:nowrap}
+.basis{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 14px}
+.basis summary{min-height:48px;display:flex;align-items:center;font-size:14.5px;font-weight:600;cursor:pointer}
+.basis[open]{padding-bottom:12px}
+.basisl{margin:0;display:flex;flex-direction:column;gap:12px}
+.basisl dt{font-size:14.5px;font-weight:700}
+.basisl dd{margin:2px 0 0;font-size:13.5px;line-height:1.6;display:flex;flex-direction:column;gap:3px}
+.basisl dd span{color:var(--muted);font-size:13px}
+.basisl dd span b{color:var(--ink);font-weight:600;margin-right:6px}
+.notes{margin:4px 0 10px;padding-left:18px;font-size:13.5px;line-height:1.6;display:flex;flex-direction:column;gap:4px}
+.audited{white-space:pre-wrap}
+mark.slip,mark.gen{background:none;color:inherit;padding:0 1px;border-radius:3px}
+mark.slip{text-decoration:underline wavy var(--rec);text-underline-offset:4px;background:color-mix(in srgb,var(--rec) 12%,transparent)}
+mark.gen{border-bottom:2px dotted var(--goal);background:color-mix(in srgb,var(--goal) 14%,transparent)}
+.marklegend{margin:-4px 0 0}
+.aims{display:flex;flex-direction:column;gap:8px}
+.aimcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;min-height:64px;padding:11px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-family:var(--ui);text-align:left;cursor:pointer}
+.aimcard.on{border-color:var(--accent);background:var(--accent-soft)}
+.aimh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:100%}
+.aimh b{font-size:15.5px;font-weight:600}
+.aimcard.on .aimh b::before{content:"✓ ";color:var(--accent)}
+.aimst{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.aimst.ok{color:color-mix(in srgb,var(--good) 82%,var(--ink));border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.aimst.chk{color:var(--goal-ink);border-color:color-mix(in srgb,var(--goal) 50%,var(--line))}
+.aimrec{margin-left:auto;font-size:12px;font-weight:700;color:var(--accent)}
+.aimev{font-size:13px;line-height:1.5;color:var(--muted)}
+.aimcard.on .aimev{color:var(--ink)}
+.fixcard{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;background:var(--surface);padding:11px 14px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.55}
+.fixcard p{margin:0}
+.fixh b{font-size:14.5px;font-weight:700;color:var(--accent)}
+.fixlist{margin:2px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:14px}
+p.fixlist{padding-left:0;font-size:15px}
+.fixlist .ko{color:var(--muted);font-size:12.5px}
+.rounds{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+.rounds th,.rounds td{padding:9px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.rounds tbody tr:last-child th,.rounds tbody tr:last-child td{border-bottom:0}
+.rounds thead th{font-size:12.5px;font-weight:600;color:var(--muted)}
+.rounds tbody th{font-weight:600;text-align:left;padding-left:14px}
+.rounds td{font-family:var(--mono)}
+.starters{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.starters li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:16.5px}
+.aimsum{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.aimsum li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.5}
+.aimsum li b{font-size:14px;font-weight:600;white-space:nowrap}
+.aimsum li b::before{content:"· ";color:var(--muted)}
+.aimsum li.ok b::before{content:"✓ ";color:color-mix(in srgb,var(--good) 82%,var(--ink))}
+.aimsum li span{color:var(--muted)}
+.stuck.around{margin-top:-4px}

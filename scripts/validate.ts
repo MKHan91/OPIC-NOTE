@@ -14,6 +14,7 @@ import { stepsOf, joinsOf, kindOf, ASKS, KIND, whyOf } from '../src/answers/ask'
 import { phraseHints, putWord } from '../src/answers/fit';
 import { JOINS, GROW, growLines, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
 import { KO } from '../src/answers/ko';
+import { timeFrames, slipsIn, genericIn, audit, needOf, shiftsOf, shiftCheck, followOf, wpmOf, GENERIC, DRILLS, BASIS, AIMS, AIM_FIX, AIM_NAME, EXAM_NOTES, AROUND } from '../src/train';
 import { units, itemsOf, itemOf, pairsOf, buildSession, buildReview, prepEx, rngOf, chunksOf, wordsOf, norm, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, nextStep, orderOf, stepsDone, stagesDone, weekOf, milestones, SPEAK_STAGE, GOALS_Q, secName, SHORT_KO, GAPS, type RvMap } from '../src/quiz';
 import { FIT, fitLines, koParts, normFit } from '../src/answers/fit';
 
@@ -376,6 +377,40 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
   const m1 = milestones({ streak0: 2, streak1: 3, u0: {}, u1: { 'c1-tue1': 3 }, qk: 'c1-tue1' }), m2 = milestones({ streak0: 3, streak1: 3, u0: { 'c1-tue1': 3 }, u1: { 'c1-tue1': 3, 'c1-tue2': 2 }, qk: 'c1-tue2' });
   const m3 = milestones({ streak0: 4, streak1: 5, u0: { ...sec1u, 'c1-b2': 2 }, u1: sec1u, qk: 'c1-b2' }), m4 = milestones({ streak0: 6, streak1: 7, u0: { ...full, 'c8-b2': 2 }, u1: full, qk: 'c8-b2' }), m5 = milestones({ streak0: 0, streak1: 1, u0: full, u1: full, qk: null });
   if (m1.join('|') !== '연속 3일째예요|첫 질문의 퀴즈 세 번을 모두 끝냈어요' || m2.length || m3.join('|') !== '1주차 · 영화 보기 묶음의 퀴즈를 모두 끝냈어요' || m4.join('|') !== '연속 7일째예요|모든 질문의 퀴즈를 끝냈어요|' + secName(8) + ' 묶음의 퀴즈를 모두 끝냈어요' || m5.length) problems.push(`고비 축하가 다름: ${[m1, m2, m3, m4, m5].map(x => x.join('|')).join(' / ')}`);
+  // 훈련 길: 시간 틀 표지, 현재형으로 미끄러진 곳, 흔한 말, 고칠 것 고르기, 시간 틀 바꾸기 문항, 돌발 꼬리 질문
+  {
+    const S1 = "It was about a month ago. I went to see a movie alone. The story was good and the music was good. Then I go to a cafe and we eat cake. If I take a break, I feel better. These days, I usually go there every week.";
+    const tf = timeFrames(S1), sl = slipsIn(S1), tf2 = timeFrames("Next time, I'm going to book early and I will check the time. I'd like to go again.");
+    if (tf.past.n < 3 || tf.past.words.indexOf('went') < 0 || tf.future.n !== 0 || tf.present.words.indexOf('these days') < 0 || tf2.future.n !== 4 || tf2.present.n !== 0 || timeFrames("I am tired and excited.").past.n !== 0 || timeFrames("I used to walk.").past.n !== 1) problems.push(`훈련: 시간 틀 표지 세기가 다름 ${JSON.stringify([tf, tf2])}`);
+    if (sl.map(x => `${x.said}>${x.fix}`).join() !== 'I go>went,we eat>ate' || slipsIn("She goes there. He went home.").map(x => x.fix).join() !== 'went' || slipsIn("Now I go there every day.").length) problems.push(`훈련: 현재형으로 미끄러진 곳 찾기가 다름 ${JSON.stringify(sl)}`);
+    const gi = genericIn("It was good, really good. A lot of things were good and a lot  of people came.");
+    if (gi[0].w !== 'good' || gi[0].n !== 3 || !gi[0].flag || gi.find(x => x.w === 'a lot of')!.n !== 2 || gi.find(x => x.w === 'really')!.flag || genericIn("I felt relaxed.").length) problems.push('훈련: 흔한 말 찾기가 다름');
+    const a1 = audit(S1, 'exp', 80), a2 = audit("First of all, I went there. Then I ate lunch because I was hungry. After that, I got home and I felt tired. " + "It was a long day. ".repeat(12), 'exp', 80), a3 = audit("These days, I usually go there. But it is small.", 'routine', 80);
+    if (a1.pick !== 'time' || a1.time.ok || a1.vocab.ok || a2.time.ok !== true || a2.para.ok !== true || a2.pick !== 'para' || !a2.allOk || a3.pick !== 'para' || !a3.time.ok || a3.para.ok || needOf('compare').join() !== 'past,present' || needOf('rp12').join() !== 'present') problems.push(`훈련: 고칠 것 고르기가 다름 ${[a1.pick, a2.pick, a3.pick, a2.time.ok, a2.para.ok, a2.vocab.ok].join()}`);
+    // 추천 답변은 시간 틀 기준을 모두 넘어야 합니다(멀쩡한 답을 틀렸다고 하지 않는지).
+    U.forEach(u => { const A = audit(plainAnswer(u.qk, 0), u.frame, 80); if (!A.time.ok) problems.push(`훈련: ${u.qk} 추천 답변이 시간 틀 점검에 걸림(${A.time.slips.map(x => x.said).join('/')})`); });
+    const vocabFlag = U.filter(u => !audit(plainAnswer(u.qk, 0), u.frame, 80).vocab.ok).length;
+    if (vocabFlag > 10) problems.push(`훈련: 추천 답변 ${vocabFlag}개가 흔한 말 점검에 걸림`);
+    Array.from(new Set(U.map(u => u.frame))).forEach(f => {
+      const SH = shiftsOf(f), need = needOf(f);
+      if (SH.length !== 2 || SH[0].to === SH[1].to || !SH.some(x => need.indexOf(x.to) < 0)) problems.push(`훈련: ${f} 시간 틀 바꾸기 문항이 맞지 않음`);
+      SH.forEach(x => { if (!x.ko || x.start.length < 2) problems.push(`훈련: ${f} 시간 틀 바꾸기 문항에 안내나 시작하는 말이 모자람`); x.start.forEach(st => { if (timeFrames(st)[x.to].n < 1) problems.push(`훈련: ${f}의 시작하는 말 "${st}"에 ${x.to} 표지가 없음`); }); if (!shiftCheck(x.start.join(' ') + ' and it was fine for me.', x.to).ok) problems.push(`훈련: ${f}의 시작하는 말로 말해도 통과하지 못함(${x.to})`); });
+    });
+    let nFollow = 0;
+    for (let w = 0; w < 8; w++) {
+      const seen = new Set<string>();
+      for (let i = 0; i < 7; i++) {
+        const day = addDays(START, w * 7 + i), pl = plan(day), f = followOf(day);
+        if (pl.kind !== 'lesson') { if (f) problems.push(`훈련: ${day}는 레슨 날이 아닌데 꼬리 질문이 있음`); continue; }
+        if (!f || pl.qs.some((q: any) => q.qk === f.qk) || ['rp12', 'compare', 'issue', 'versus'].indexOf(f.frame) < 0 || !plan(f.k).qs.some((q: any) => q.qk === f.qk)) { problems.push(`훈련: ${day}의 꼬리 질문이 맞지 않음`); continue; }
+        seen.add(f.qk); nFollow++;
+      }
+      if (seen.size < 3) problems.push(`훈련: ${w + 1}주차 꼬리 질문이 ${seen.size}가지뿐`);
+    }
+    Object.keys(GENERIC).forEach(w => { const G = GENERIC[w]; if (G.alts.length < 4 || G.alts.some(a => !a[0] || !a[1] || !!GENERIC[a[0]])) problems.push(`훈련: ${w}의 바꿔 쓸 말이 모자라거나 흔한 말과 겹침`); });
+    if (DRILLS.length !== 7 || BASIS.length !== 5 || AIMS.some(a => !AIM_FIX[a] || !AIM_NAME[a]) || AROUND.length < 3 || EXAM_NOTES.official.length < 4 || EXAM_NOTES.lore.length < 2 || EXAM_NOTES.outside.length < 3 || wpmOf(120, 60) !== 120 || wpmOf(10, 4) !== 0) problems.push('훈련: 안내 문구나 눈금이 맞지 않음');
+    console.log(`훈련 길: 추천 답변 ${U.length}개가 시간 틀 점검 통과(흔한 말 표시 ${vocabFlag}개) · 꼬리 질문 ${nFollow}일 · 흔한 말 ${Object.keys(GENERIC).length}개`);
+  }
   console.log(`퀴즈: 단계 ${U.length}개 · 한국어 뜻 ${nKo}개 · 만들어 본 문제 ${nEx}개(${Object.keys(types).map(k => `${k} ${types[k]}`).join(', ')})`);
 }
 if (process.argv.includes('--review')) {

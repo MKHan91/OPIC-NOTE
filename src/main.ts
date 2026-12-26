@@ -12,6 +12,7 @@ import { LINKERS, FILLERS, linesFor, hintsFor, koWords, sentenceOf, cleanBlank, 
 import { splitSentences, marksIn } from './answers/core';
 import { caps, inClaude, speech, say, sayRepeat, lastSayIssue, whenSoundOn, hush, canSpeak, initPlatform, paceInfo, paceTarget, setPaceTarget, onPace, onSayFail, onSpeech, onSoundEvent, soundIssue, sound, voiceInfo, setVoice, PACE_OPTIONS, PACE_DEFAULT } from './platform';
 import { units, unitOf, unitName, secName, STAGE_NAMES, STAGE_HINT, EX_ASK, buildSession, buildReview, prepEx, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, nextStep, stepsDone, stagesDone, weekOf, milestones, SPEAK_STAGE, GOALS, GOALS_Q, type QuizDoc, type ExType, type Unit } from './quiz';
+import { audit, timeFrames, slipsIn, genericIn, shiftsOf, shiftCheck, followOf, wpmOf, GENERIC, AIMS, AIM_NAME, AIM_FIX, TF_NAME, DRILLS, BASIS, EXAM_NOTES, AROUND, TRAIN_MIN, type Audit, type Aim } from './train';
 import { S, sync, put, del, loadCache, saveCache, queueCache, connectDb, exportData, importData, attempts, attemptsOf, mocks, profile, savedStory, selfScore, setNotifier } from './store';
 
 const view: any = $('#view');
@@ -55,7 +56,9 @@ const saveQuiz = (d: QuizDoc) => put('meta', 'quiz', { ...d, at: Date.now() });
  * make 만드는 길: 하루 35분 레슨이 중심이고 퀴즈는 곁들입니다(처음 값).
  * quiz 퀴즈 길: 5분 퀴즈와 실전 답하기가 중심이고 레슨은 골라서 합니다.
  */
-const method = (): 'make' | 'quiz' => profile().method === 'quiz' ? 'quiz' : 'make';
+const method = (): 'make' | 'quiz' | 'train' => { const m = profile().method; return m === 'quiz' || m === 'train' ? m : 'make'; };
+/** train 훈련 길: 채점 기준에서 무너지는 곳을 겨냥한 하루 훈련(약 25분)이 중심이고 퀴즈는 곁들입니다. */
+const trainWay = () => method() === 'train';
 const quizWay = () => method() === 'quiz';
 /** 그 질문에 길게 답한 기록이 있는지(레슨에서 답한 것도 칩니다) */
 const spokeFn = () => { const set = new Set<string>(attempts().map((a: any) => a.qk)); return (qk: string) => set.has(qk); };
@@ -380,10 +383,14 @@ const exListHtml = (ex: any) => ex && arr(ex.lines).some(Boolean) ? `<div class=
 function thState(P: any, q: any) { P.th = P.th || {}; return P.th[q.qk] || (P.th[q.qk] = { r: 0 }); }
 /** 단계 하나를 알아보는 이름(단계 수가 달라져도 같은 단계로 이어 가려고 씁니다) */
 const stepKey = (st: any) => st ? `${st.t}:${st.q ? st.q.qk : ''}:${st.stage === undefined ? '' : st.stage}` : '';
-const resumeOf = (P: any) => ({ i: P.i, k: stepKey(P.steps[P.i]), att: P.att, memo: P.memo || {}, en: P.en || {}, ex: P.ex || {}, bd: P.bd || {}, exn: P.exn || {}, th: P.th || {}, elapsed: P.elapsed + (Date.now() - P.t0) });
+const resumeOf = (P: any) => ({ i: P.i, k: stepKey(P.steps[P.i]), att: P.att, memo: P.memo || {}, en: P.en || {}, ex: P.ex || {}, bd: P.bd || {}, exn: P.exn || {}, th: P.th || {}, tr: P.tr || {}, elapsed: P.elapsed + (Date.now() - P.t0) });
+/** 마지막 화면인지(레슨의 완료, 훈련의 완료) */
+const isEnd = (st: any) => !!st && (st.t === 'done' || st.t === 'tdone');
+/** 이어 하기를 저장하는 이름: 훈련 길의 훈련은 같은 날의 레슨과 따로 둡니다. */
+const rkOf = (P: any) => P.rk || P.date;
 let resumeTimer: any = null;
 /** 입력하는 동안에도 레슨 진행 상태를 저장해 둡니다(앱이 갑자기 닫혀도 이어서 할 수 있게). */
-function queueResume() { clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { const P = ui.player; if (P && P.date && P.steps[P.i].t !== 'done') { ui.resume[P.date] = resumeOf(P); saveUi(); } }, 700); }
+function queueResume() { clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { const P = ui.player; if (P && P.date && !isEnd(P.steps[P.i])) { ui.resume[rkOf(P)] = resumeOf(P); saveUi(); } }, 700); }
 const live = (m: string) => { const el = $('#exlive'); if (el) { el.textContent = ''; setTimeout(() => { el.textContent = m; }, 40); } };
 /** 레슨 시작 화면: 오늘 할 AL 답변 만들기와, 거기에 쓰는 길게 말하기 1~4번 */
 function longToday(P: any) {
@@ -972,32 +979,34 @@ function weekPath(k: string) {
   return h + `</ol>${qw ? '<p class="hint">퀴즈 길에서는 그날 질문마다 퀴즈 세 번과 실전 답하기 한 번을 셉니다. 일요일 모의고사는 두 학습법이 같습니다.</p>' : ''}${ui.weekOff ? '<p class="row centerrow"><button class="link" data-act="week" data-d="0">이번 주로 돌아가기</button></p>' : ''}</section>`;
 }
 /* ---------- 학습법 고르기 ---------- */
-const METHODS: any = { make: ['만드는 길', '하루 35분 레슨'], quiz: ['퀴즈 길', '5분 퀴즈 여러 번'] };
+const METHODS: any = { make: ['만드는 길', '35분 레슨'], quiz: ['퀴즈 길', '5분 퀴즈'], train: ['훈련 길', '25분 훈련'] };
+const METHOD_KEYS = ['make', 'quiz', 'train'];
 function methodInfo() {
   return `<div class="minfo" id="minfo"><dl class="mcomp">
   <div><dt>만드는 길</dt><dd><b>답을 만드는 순서를 배웁니다.</b> 하루에 레슨 1개, 약 35분. ① 뼈대 → ② 한글 키워드 → ③ 짧게 → ④ 길게 → ⑤ 잇기를 배우고, 실전 2문제에 내 이야기로 답합니다. 앉아서 집중할 수 있는 날에 맞습니다. 퀴즈는 레슨 전에 문장을 익히는 데 곁들입니다.</dd></div>
-  <div><dt>퀴즈 길</dt><dd><b>풀면서 문장을 입에 붙입니다.</b> 한 번에 5분, 하루 2~8회. 설명 없이 바로 풀고, 질문마다 뜻 익히기 → 잇고 붙이기 → 말하기 → 실전 답하기로 올라갑니다. 틀린 문장은 날짜를 띄워 다시 나옵니다. 이동 중이거나 틈이 짧은 날에 맞습니다. 레슨은 하고 싶은 날에만 엽니다.</dd></div></dl>
-  <p class="hint">두 길은 같은 질문과 같은 문장을 쓰므로, 날마다 바꿔 가며 해도 진도와 기록이 이어집니다. AL은 문단으로 길게 말해야 받는 등급이라, 퀴즈 길에서도 질문마다 마지막 <b>실전 답하기</b>는 건너뛰지 마세요.</p></div>`;
+  <div><dt>퀴즈 길</dt><dd><b>풀면서 문장을 입에 붙입니다.</b> 한 번에 5분, 하루 2~8회. 설명 없이 바로 풀고, 질문마다 뜻 익히기 → 잇고 붙이기 → 말하기 → 실전 답하기로 올라갑니다. 틀린 문장은 날짜를 띄워 다시 나옵니다. 이동 중이거나 틈이 짧은 날에 맞습니다. 레슨은 하고 싶은 날에만 엽니다.</dd></div>
+  <div><dt>훈련 길</dt><dd><b>채점 기준에서 무너지는 곳을 고칩니다.</b> 하루 약 25분. 공식 기준에서 IH 답변이 무너지는 세 곳(시간 틀, 문단, 어휘)과 돌발 상황, 외운 티를 겨냥해, 연구로 확인된 훈련을 순서대로 합니다: 듣고 따라 말하기 → 1분 계획하고 말하기 → 무너진 곳 찾기 → 고쳐서 다시·줄여서 다시 → 시간 틀 바꿔 말하기 → 돌발 꼬리 질문. 답은 나오는데 등급이 안 오를 때, 내 답을 스스로 고치고 싶을 때 맞습니다.</dd></div></dl>
+  <p class="hint">세 길은 같은 질문과 같은 문장을 쓰므로, 날마다 바꿔 가며 해도 진도와 기록이 이어집니다. AL은 문단으로 길게 말해야 받는 등급이라, 퀴즈 길에서도 질문마다 마지막 <b>실전 답하기</b>는 건너뛰지 마세요. 지금 답이 몇 문장에서 멈춘다면 만드는 길로 답 만드는 순서를 먼저 익히고, 답이 60단어를 넘기 시작하면 훈련 길로 넘어가는 것을 권합니다.</p></div>`;
 }
 /** 학습법 스위치. 홈에서는 비교를 접어 두고, 분석 탭에서는 펼쳐 보입니다. */
 function methodSwitch(where: string) {
   const m = method(), open = where !== 'home' || !!ui.methodInfo;
-  return `<section class="methodbar" aria-label="학습법 고르기"><div class="mhead"><h2 id="mh-${where}">학습법</h2>${where === 'home' ? `<button type="button" class="link" data-act="methodInfo" aria-expanded="${open}">두 학습법 비교</button>` : ''}</div>
-  <div class="mseg" role="radiogroup" aria-labelledby="mh-${where}">${['make', 'quiz'].map(x => `<button type="button" role="radio" aria-checked="${m === x}" class="${m === x ? 'on' : ''}" data-act="setMethod" data-m="${x}"><b>${METHODS[x][0]}</b><span>${METHODS[x][1]}</span></button>`).join('')}</div>
+  return `<section class="methodbar" aria-label="학습법 고르기"><div class="mhead"><h2 id="mh-${where}">학습법</h2>${where === 'home' ? `<button type="button" class="link" data-act="methodInfo" aria-expanded="${open}">세 학습법 비교</button>` : ''}</div>
+  <div class="mseg" role="radiogroup" aria-labelledby="mh-${where}">${METHOD_KEYS.map(x => `<button type="button" role="radio" aria-checked="${m === x}" class="${m === x ? 'on' : ''}" data-act="setMethod" data-m="${x}"><b>${METHODS[x][0]}</b><span>${METHODS[x][1]}</span></button>`).join('')}</div>
   ${open ? methodInfo() : ''}</section>`;
 }
 function vHome() {
-  const k = today(), pl = plan(k), done = lessonDone(k), r = ui.resume[k], steps = pl.kind === 'mock' ? null : lessonSteps(pl), n = steps ? steps.length : 2, at = steps && r ? resumeAt(pl, steps, r) : 0;
+  const k = today(), pl = plan(k), tw = trainWay() && pl.kind === 'lesson', done = tw ? trainDone(k) : lessonDone(k), r = ui.resume[tw ? k + '#t' : k], steps = pl.kind === 'mock' ? null : tw ? trainSteps(pl, k) : lessonSteps(pl), n = steps ? steps.length : 2, at = steps && r ? resumeAt(pl, steps, r) : 0;
   const p = done ? 1 : r ? Math.min(0.95, at / (n - 1)) : 0;
   const where = pl.special ? '시작 전 기초 주간' : `${pl.phase.name} 단계 ${pl.N}주차 · 사이클 ${pl.C}/8${pl.round ? ` · 변형 ${pl.round}회차` : ''}`;
   const nextRound = addDays(START, ((pl.round || 0) + 1) * 56);
-  const cta = pl.kind === 'mock' ? (done ? '완료 · 한 번 더 보기' : '미니 모의고사 시작') : done ? '완료 · 다시 하기' : r && at > 0 ? `이어서 하기 · ${at + 1}/${n}` : '오늘 레슨 시작';
-  const mins = pl.kind === 'mock' ? '약 8분' : pl.kind === 'diag' ? '약 10분' : '약 35분';
+  const cta = pl.kind === 'mock' ? (done ? '완료 · 한 번 더 보기' : '미니 모의고사 시작') : done ? '완료 · 다시 하기' : r && at > 0 ? `이어서 하기 · ${at + 1}/${n}` : tw ? '오늘 훈련 시작' : '오늘 레슨 시작';
+  const mins = pl.kind === 'mock' ? '약 8분' : pl.kind === 'diag' ? '약 10분' : tw ? `약 ${TRAIN_MIN}분` : '약 35분';
   const qw = quizWay();
   // 퀴즈 길: 퀴즈가 큰 카드, 레슨은 아래에 작은 카드로(골라서 합니다). 만드는 길: 레슨이 큰 카드, 퀴즈는 아래에.
   const lessonCard = qw
     ? `<section class="hero slim lessoncard" aria-label="${pl.kind === 'mock' ? '오늘 모의고사' : '오늘 레슨'}"><div class="plan"><p class="eyebrow">${pl.kind === 'mock' ? '일요일 미니 모의고사' : '만드는 길 레슨 · 하고 싶은 날에'} · ${mins}</p><p class="cardtitle">${esc(pl.type)}</p><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div><button class="btn big" data-act="openDay" data-k="${k}">${cta}</button></section>`
-    : `<section class="hero"><div class="hero-top">${ring(p, done)}<div class="plan"><p class="eyebrow">${dateLabel(k)}</p><h1>${esc(pl.type)}</h1><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div></div><button class="btn primary big" data-act="openDay" data-k="${k}">${cta}</button><p class="hint centertext">${mins} · ${where}</p></section>`;
+    : `<section class="hero"><div class="hero-top">${ring(p, done)}<div class="plan"><p class="eyebrow">${dateLabel(k)}${tw ? ' · 훈련 길' : ''}</p><h1>${esc(pl.type)}</h1><p class="sub"><b>${esc(pl.topic)}</b> · ${tw ? '시간 틀, 문단, 어휘, 돌발을 겨냥한 훈련' : esc(pl.skill)}</p></div></div><button class="btn primary big" data-act="openDay" data-k="${k}">${cta}</button><p class="hint centertext">${mins} · ${tw ? '듣고 따라 말하기부터 돌발 꼬리 질문까지' : where}</p></section>`;
   return `${methodSwitch('home')}
   ${qw ? quizCard(true) : lessonCard}
   ${qw ? '' : quizCard()}
@@ -1051,8 +1060,9 @@ function resumeAt(pl: any, steps: any[], r: any): number {
 function startLesson(k: string) {
   const pl = plan(k);
   if (pl.kind === 'mock') { startMock(pl.qs, k); return; }
-  const steps = lessonSteps(pl), r = lessonDone(k) ? null : ui.resume[k], at = r ? resumeAt(pl, steps, r) : 0;
-  ui.player = { kind: pl.kind, date: k, type: pl.type, topic: pl.topic, skill: pl.skill, group: pl.group, phase: pl.phase, special: !!pl.special, N: pl.N, round: pl.round || 0, steps, i: at, att: (r && r.att) || {}, memo: (r && r.memo) || {}, en: (r && r.en) || {}, ex: (r && r.ex) || {}, exn: (r && r.exn) || {}, bd: (r && r.bd) || {}, th: (r && r.th) || {}, sub: {}, show: {}, elapsed: (r && r.elapsed) || 0, t0: Date.now() };
+  const tw = trainWay() && pl.kind === 'lesson', rk = tw ? k + '#t' : k;
+  const steps = tw ? trainSteps(pl, k) : lessonSteps(pl), r = (tw ? trainDone(k) : lessonDone(k)) ? null : ui.resume[rk], at = r ? resumeAt(pl, steps, r) : 0;
+  ui.player = { kind: tw ? 'train' : pl.kind, rk, tr: (r && r.tr) || {}, date: k, type: pl.type, topic: pl.topic, skill: pl.skill, group: pl.group, phase: pl.phase, special: !!pl.special, N: pl.N, round: pl.round || 0, steps, i: at, att: (r && r.att) || {}, memo: (r && r.memo) || {}, en: (r && r.en) || {}, ex: (r && r.ex) || {}, exn: (r && r.exn) || {}, bd: (r && r.bd) || {}, th: (r && r.th) || {}, sub: {}, show: {}, elapsed: (r && r.elapsed) || 0, t0: Date.now() };
   enterStep(true);
 }
 /** 혼자 연습: 초보 모드면 ③~⑤를 거쳐 말하고, 아니면 한글 키워드만 적고 바로 말합니다. */
@@ -1081,9 +1091,10 @@ function enterStep(auto: boolean) {
   hush(); stopMic();
   ui.mask = false;
   ui.shadow = st.t === 'shadow' ? newShadow(st.q.qk, rOf(st.q), st.q.frame, beginner() && shortsOf(st.q.qk).length >= 2) : null;
-  if (st.t === 'done' && P.doneSecs === undefined) P.doneSecs = Math.round((P.elapsed + (Date.now() - P.t0)) / 1000);
+  if (isEnd(st) && P.doneSecs === undefined) P.doneSecs = Math.round((P.elapsed + (Date.now() - P.t0)) / 1000);
+  if (st.t === 'tdone') trFinish(P, st.q);
   if (P.date) {
-    if (st.t === 'done') delete ui.resume[P.date]; else ui.resume[P.date] = resumeOf(P);
+    if (isEnd(st)) delete ui.resume[rkOf(P)]; else ui.resume[rkOf(P)] = resumeOf(P);
     saveUi();
   }
   render(true);
@@ -1094,7 +1105,7 @@ function closePlayer() {
   const P = ui.player; if (!P) return;
   hush(); stopMic();
   clearTimeout(resumeTimer);
-  if (P.date && P.steps[P.i].t !== 'done') { ui.resume[P.date] = resumeOf(P); saveUi(); }
+  if (P.date && !isEnd(P.steps[P.i])) { ui.resume[rkOf(P)] = resumeOf(P); saveUi(); }
   ui.player = null; ui.shadow = null; ui.mask = false;
 }
 function markIn(sentence: string, en: string) {
@@ -1119,11 +1130,11 @@ function stepView(P: any, st: any): { body: string; foot: string } {
       const q = st.q, show = !st.test || seeQ(P.show[q.qk]), nx = P.steps[P.i + 1];
       return {
         body: `<p class="eyebrow">${esc(q.label)}${q.role ? ' ' + esc(q.role) : ''} · ${FRAMES[q.frame].ko}</p><h1 class="ptitle">${st.again ? '연습한 질문, 이번엔 내가 답해요' : st.test ? '실제 시험처럼 질문을 들어 보세요' : '질문을 들어 보세요'}</h1>
-        ${st.real ? '<p class="lead2">퀴즈로 익힌 문장을 이어서, 처음부터 끝까지 답해 보세요. 답변 뼈대는 다음 화면에 보입니다.</p>' : ''}
+        ${st.real ? '<p class="lead2">퀴즈로 익힌 문장을 이어서, 처음부터 끝까지 답해 보세요. 답변 뼈대는 다음 화면에 보입니다.</p>' : ''}${st.tr ? '<p class="lead2">시험처럼 듣고, 다음 화면에서 1분 동안 키워드만 적은 뒤 말합니다.</p>' : ''}${st.follow ? '<p class="lead2">이번에는 준비 없이 바로 답합니다. 막히면 멈추지 말고 돌려 말하거나 시간을 버는 말로 이어 가세요.</p>' : ''}
         ${st.again ? '<p class="lead2">배우기와 연습에서 본 질문이에요. 이번엔 추천 답변을 덮어 두고, ②~⑤를 거쳐 내 키워드로 답해요. 추천 답변은 점검에서 내 답과 비교합니다. 시험처럼 질문을 다시 들어 보세요.</p>' : st.n === 2 ? '<p class="lead2">이번엔 처음 듣는 질문이에요. 같은 순서로 답해요.</p>' : ''}
         ${canSpeak() ? `<button class="playbig" data-act="pPlayQ" aria-label="질문 듣기">${ICON.play}</button><p class="hint centertext" data-playhint>${P.heard && P.heard[q.qk] ? '눌러서 다시 듣기' : '눌러서 질문 듣기'}</p>${paceLine()}` : ''}
         ${show ? `<p class="en q-en">${esc(q.text)}</p>${noSoundNote(P.show[q.qk])}` : ''}${soundNote()}
-        ${st.n === 1 ? '' : peekAnswer(q, P.topic, !!st.test, 'ans:')}`,
+        ${st.n === 1 || st.follow ? '' : peekAnswer(q, P.topic, !!st.test, 'ans:')}`,
         foot: back + next(nx && nx.t === 'speak' ? '답하러 가기' : nx && nx.t === 'plan' ? '생각 정리하기' : '계속'),
       };
     }
@@ -1280,11 +1291,11 @@ function stepView(P: any, st: any): { body: string; foot: string } {
       return {
         body: `<p class="eyebrow">${esc(q.label)}${q.role ? ' ' + esc(q.role) : ''} · 목표 ${ph.sec[0]}~${ph.sec[1]}초 · ${targetWords(ph)}단어 이상</p>
         ${seeQ(P.show[q.qk]) ? `<p class="en qsmall">${esc(q.text)}</p>` : ''}
-        ${P.kind === 'diag' ? '' : (chain || '') + (mine || (chain ? '' : `<div class="framechips" aria-label="답변 뼈대">${stepsOf(q).map(s => `<span>${esc(s.name)}</span>`).join('<i>→</i>')}</div>`)) + stuckPanel(P.date)}
+        ${P.kind === 'diag' ? '' : (chain || '') + (mine || (chain ? '' : `<div class="framechips" aria-label="답변 뼈대">${stepsOf(q).map(s => `<span>${esc(s.name)}</span>`).join('<i>→</i>')}</div>`)) + stuckPanel(P.date) + (st.follow ? aroundPanel() : '')}
         ${speakArea(q.qk, ui.drafts[q.qk] || '', P.kind === 'diag' ? '' : q.qk)}
         <label class="check"><input type="checkbox" id="spoken" data-act="spoken" data-qk="${q.qk}" ${ui.spoken[q.qk] ? 'checked' : ''}>말해서 입력했어요</label>
         ${P.kind === 'diag' ? '' : hints}
-        ${st.n === 1 ? '' : peekAnswer(q, P.topic, true, 'ans2:')}`,
+        ${st.n === 1 || st.follow ? '' : peekAnswer(q, P.topic, true, 'ans2:')}`,
         foot: `${canSpeak() ? '<button class="btn side" data-act="pPlayQ">질문 듣기</button>' : back}<button class="btn primary" data-act="pSave">답변 저장</button>`,
       };
     }
@@ -1312,6 +1323,97 @@ function stepView(P: any, st: any): { body: string; foot: string } {
         foot: P.from === 'quiz' ? `<button class="btn side" data-act="pHome">${ui.qpath ? '학습 길로' : '홈으로'}</button><button class="btn primary" data-act="pNextStep">다음으로</button>` : `<button class="btn primary" data-act="pHome">${P.kind === 'single' ? '돌아가기' : '홈으로'}</button>`,
       };
     }
+    case 'tintro': {
+      return {
+        body: `<div class="center lead"><p class="eyebrow">${dateLabel(P.date)} · 훈련 길</p><h1 class="ptitle">오늘의 훈련</h1><p class="sub">${esc(P.type)} · ${esc(P.topic)}</p></div>
+        <p class="lead2">AL 채점 기준에서 IH 답변이 무너지는 곳을 하나씩 겨냥합니다. 약 ${TRAIN_MIN}분이고, 중간에 닫아도 이어서 할 수 있습니다.</p>
+        <ol class="drills">${trDrills(P).map(d => `<li><span class="dh"><b>${esc(d.name)}</b><span class="aimtag">${esc(d.aim)}</span></span><span>${esc(d.how)}</span></li>`).join('')}</ol>
+        ${basisHtml()}`,
+        foot: next('훈련 시작'),
+      };
+    }
+    case 'again': {
+      const q = st.q, a = S.attempts[st.aid], key = q.qk + '@re';
+      return {
+        body: `<p class="eyebrow"><b class="silno">몸풀기</b> · 즉흥 · ${a ? (a.date === addDays(P.date, -1) ? '어제' : md(a.date) + '에') + ' 말한 답' : '지난 답'}</p><h1 class="ptitle">메모만 보고 다시 말하세요</h1>
+        <p class="lead2">외운 글을 되풀이하는 것이 아니라, 키워드만 보고 그 자리에서 다시 만드는 연습입니다. 1분쯤 말하세요.</p>
+        <p class="en qsmall">${esc(q.text)}</p>${canSpeak() ? `<p class="row">${listenBtn(q.text)}</p>` : ''}
+        ${(a && memoList(q, a.memo)) || `<div class="framechips" aria-label="답변 뼈대">${stepsOf(q).map(x => `<span>${esc(x.name)}</span>`).join('<i>→</i>')}</div>`}
+        ${speakArea(key, ui.drafts[key] || '')}
+        ${a ? `<p class="hint">그날은 ${a.words}단어를 말했습니다.</p>` : ''}`,
+        foot: '<button class="btn side" data-act="pNext">건너뛰기</button><button class="btn primary" data-act="trAgain">다 말했어요</button>',
+      };
+    }
+    case 'audit': {
+      const q = st.q, a = S.attempts[P.att[q.qk]] || attemptsOf(q.qk).slice(-1)[0];
+      if (!a) return { body: '<p class="empty">저장된 답변이 없습니다. 이전 단계에서 답변을 저장해 주세요.</p>', foot: back };
+      const AU = audit(a.answer, q.frame, a.target || targetWords(P.phase)), T = trState(P, q), focus: Aim = T.focus || (T.focus = AU.pick);
+      return {
+        body: `<p class="eyebrow"><b class="silno">${TR_TAG.audit}</b> · 내 답 점검</p><h1 class="ptitle">고칠 것 하나를 고르세요</h1>
+        <p class="lead2">IH 답변이 AL 과제에서 무너지는 세 곳을 기계가 먼저 찾아봤습니다. 기계는 틀릴 수 있으니, 내 답을 읽으며 직접 확인하세요.</p>
+        <blockquote class="script en mine audited">${auditHtml(a.answer, AU)}</blockquote>
+        ${AU.time.slips.length || AU.vocab.hits.some(x => x.flag) ? '<p class="hint marklegend"><mark class="slip">물결 밑줄</mark> 현재형으로 보이는 말 · <mark class="gen">점선 밑줄</mark> 되풀이한 흔한 말</p>' : ''}
+        <div class="aims" role="radiogroup" aria-label="이번에 고칠 것">${AIMS.map(m => `<button type="button" role="radio" aria-checked="${focus === m}" class="aimcard${focus === m ? ' on' : ''}" data-act="trFocus" data-a="${m}"><span class="aimh"><b>${AIM_NAME[m]}</b><span class="aimst ${AU[m].ok ? 'ok' : 'chk'}">${AU[m].ok ? '기준 넘음' : '확인 필요'}</span>${AU.pick === m && !AU.allOk ? '<span class="aimrec">추천</span>' : ''}</span><span class="aimev">${esc(aimEvidence(m, AU))}</span></button>`).join('')}</div>
+        <p class="hint">${AU.allOk ? '세 곳 모두 기준을 넘었어요. 다시 말할 때는 고른 것 하나를 더 잘해 보세요. ' : ''}한 번에 하나만 고칩니다. 다시 말할 때 이것만 신경 씁니다.</p>`,
+        foot: back + next('고쳐서 다시 말하기'),
+      };
+    }
+    case 'redo': {
+      const q = st.q, a = S.attempts[P.att[q.qk]] || attemptsOf(q.qk).slice(-1)[0], T = trState(P, q), r = Math.min(2, T.r || 0);
+      if (!a) return { body: '<p class="empty">저장된 답변이 없습니다. 이전 단계에서 답변을 저장해 주세요.</p>', foot: back };
+      const AU = audit(a.answer, q.frame, a.target || targetWords(P.phase)), focus: Aim = T.focus || (T.focus = AU.pick), t2 = Math.max(40, Math.min(150, a.secs || Math.round(a.words / 2))), t3 = Math.round(t2 * 0.8 / 5) * 5;
+      const dots = `<ol class="tdots" aria-label="세 번 말하기 순서">${['처음 답', '고쳐서 다시', '줄여서 다시'].map((t, i) => `<li class="${i <= r + 1 ? 'on' : ''}"${i === r + 1 ? ' aria-current="step"' : ''}>${t}</li>`).join('')}</ol>`;
+      const prev = '<button class="btn side" data-act="trPrev">이전</button>';
+      if (r < 2) {
+        const key = q.qk + (r === 0 ? '@t2' : '@t3'), mine = memoList(q, P.memo && P.memo[q.qk]);
+        return {
+          body: `<p class="eyebrow"><b class="silno">${TR_TAG.redo}</b> · ${r + 2}/3회차</p><h1 class="ptitle">${r === 0 ? '고칠 것 하나에 집중해서 다시 말하세요' : '같은 내용을 더 짧은 시간에 말하세요'}</h1>${dots}
+          <p class="lead2">${r === 0 ? `시간은 처음과 비슷하게 ${fmt(t2)}쯤. 빨리 말하려 하지 말고 고치는 데 집중합니다.` : `이번에는 ${fmt(t3)} 안에. 내용은 그대로 두고 머뭇거림을 줄입니다. 고친 것은 그대로 지킵니다.`}</p>
+          ${fixCard(focus, AU, P.date)}${mine || `<div class="framechips" aria-label="답변 뼈대">${stepsOf(q).map(x => `<span>${esc(x.name)}</span>`).join('<i>→</i>')}</div>`}
+          ${speakArea(key, ui.drafts[key] || '')}
+          <details class="mine"><summary>처음 답 보기 · ${a.words}단어</summary><blockquote class="script en mine">${esc(a.answer)}</blockquote><p class="hint">읽으면서 말하지 말고, 막힐 때만 여세요.</p></details>`,
+          foot: prev + `<button class="btn primary" data-act="trNext">${r === 0 ? '두 번째 끝' : '세 번째 끝'}</button>`,
+        };
+      }
+      const R = [trRound(a.answer, a.secs || 0, q.frame), T.r2, T.r3], w1 = R[0].wpm, w3 = R[2] ? R[2].wpm : 0, up = w1 && w3 ? w3 - w1 : 0;
+      return {
+        body: `<p class="eyebrow"><b class="silno">${TR_TAG.redo}</b> · 결과</p><h1 class="ptitle">세 번 말한 결과</h1>${dots.replace(/ aria-current="step"/, '')}
+        <table class="rounds"><caption class="sr">회차별 단어 수, 걸린 시간, 분당 단어, 잇는 말</caption><thead><tr><th scope="col">회차</th><th scope="col">단어</th><th scope="col">시간</th><th scope="col">분당 단어</th><th scope="col">잇는 말</th></tr></thead><tbody>${R.map((x: any, i: number) => x ? `<tr><th scope="row">${['처음', '고쳐서', '줄여서'][i]}</th><td>${x.words}</td><td>${x.secs ? fmt(x.secs) : '-'}</td><td>${x.wpm || '-'}</td><td>${x.conn}</td></tr>` : '').join('')}</tbody></table>
+        <p class="${up >= 0 ? 'progress' : 'retry'}"><b>${up > 0 ? '말이 빨라졌어요' : up < 0 ? '세 번째가 더 느렸어요' : '세 번 말했어요'}</b>${w1 && w3 ? `분당 ${w1}단어에서 ${w3}단어로. ` : ''}${fixLine(focus, R[0], R[2] || R[1], q.frame)}</p>
+        <p class="hint">같은 답을 되풀이하면 그 자리에서는 빨라지지만, 실력으로 남으려면 날을 두고 다시 말해야 합니다. 내일 훈련의 첫 순서로 이 답을 메모만 보고 다시 말합니다.</p>
+        ${R[2] ? `<details class="mine"><summary>세 번째에 말한 내용 보기 · ${R[2].words}단어</summary><blockquote class="script en mine">${esc(R[2].text)}</blockquote></details>` : ''}`,
+        foot: prev + '<button class="btn primary" data-act="trNext">계속</button>',
+      };
+    }
+    case 'shift': {
+      const q = st.q, T = trState(P, q), SH = shiftsOf(q.frame), i = Math.min(SH.length - 1, T.s || 0), cur = SH[i], res = T.sh && T.sh[i], key = `${q.qk}@s${i}`;
+      const head = `<p class="eyebrow"><b class="silno">${TR_TAG.shift}</b> · ${i + 1}/${SH.length}</p><h1 class="ptitle">같은 이야기를 ${TF_NAME[cur.to]}로 말하세요</h1><p class="lead2">${esc(cur.ko)} 30초쯤, 두세 문장이면 됩니다.</p>
+      <ul class="starters" aria-label="시작하는 말">${cur.start.map(x => `<li class="en">${esc(x)}</li>`).join('')}</ul>`;
+      if (!res) return { body: `${head}${speakArea(key, ui.drafts[key] || '')}<p class="hint">AL은 과거, 현재, 미래를 오가며 말할 수 있어야 합니다. 방금 한 이야기와 같은 재료로 시간 틀만 바꿉니다.</p>`, foot: back + '<button class="btn primary" data-act="trShift">확인</button>' };
+      return {
+        body: `${head}<p class="${res.ok ? 'progress' : 'retry'}"><b>${res.ok ? `${TF_NAME[cur.to]} 표지 ${res.n}개를 찾았어요` : `${TF_NAME[cur.to]} 표지가 모자라요`}</b>${res.words && res.words.length ? `<span class="en">${esc(res.words.join(', '))}</span>` : '시작하는 말로 문장을 열어 다시 말해 보세요.'}</p>
+        <blockquote class="script en mine">${esc(res.text)}</blockquote>`,
+        foot: `<button class="btn side" data-act="trShiftRetry">다시 말하기</button><button class="btn primary" data-act="trShiftNext">${i < SH.length - 1 ? '다음 시간 틀' : '계속'}</button>`,
+      };
+    }
+    case 'tdone': {
+      const q = st.q, a = S.attempts[P.att[q.qk]], T = trState(P, q), R: any[] = [a ? trRound(a.answer, a.secs || 0, q.frame) : null, T.r2, T.r3], ag = P.tr && P.tr['@again'], sh: any[] = (T.sh || []).filter(Boolean);
+      const fo = P.steps.find((x: any) => x.follow && x.t === 'speak'), fa = fo && S.attempts[P.att[fo.q.qk]], focus: Aim | null = T.focus || null;
+      const total = R.reduce((t, x) => t + (x ? x.words : 0), 0) + sh.reduce((t, x) => t + (x.words2 || 0), 0) + (fa ? fa.words : 0) + (ag ? ag.words : 0);
+      const item = (ok: boolean, name: string, text: string) => `<li class="${ok ? 'ok' : ''}"><b>${name}</b><span>${text}</span></li>`;
+      return {
+        body: `<div class="center lead"><div class="donering">${ICON.check}</div><h1 class="ptitle">오늘 훈련 완료</h1><p class="sub">${esc(P.topic)}</p></div>
+        <div class="tiles"><div><b>${total}</b><span>말한 단어</span></div><div><b>${fmt(P.doneSecs || 0)}</b><span>걸린 시간</span></div><div><b>${R[0] && R[0].wpm ? R[0].wpm : '-'} → ${R[2] && R[2].wpm ? R[2].wpm : '-'}</b><span>분당 단어 · 처음과 세 번째</span></div><div><b>${streak()}일</b><span>연속 학습</span></div></div>
+        <h2>오늘 겨냥한 기준</h2><ul class="aimsum">
+        ${item(!!ag, '즉흥', ag ? `지난 답을 메모만 보고 ${ag.words}단어로 다시 말함(그날 ${ag.prev}단어)` : P.steps.some((x: any) => x.t === 'again') ? '몸풀기는 건너뜀' : '내일부터 오늘 답을 다시 말하는 몸풀기가 들어갑니다')}
+        ${item(!!R[0], '문단', R[0] ? `처음 답 ${R[0].words}단어, 잇는 말 ${R[0].conn}개${R[2] ? ` → 세 번째 ${R[2].words}단어, ${R[2].conn}개` : ''}` : '답을 저장하지 않음')}
+        ${focus ? item(!!R[2], `고친 것 · ${AIM_NAME[focus]}`, fixLine(focus, R[0], R[2] || R[1], q.frame) || '다시 말하기를 건너뜀') : ''}
+        ${item(sh.some(x => x.ok), '시간 틀', `바꿔 말하기 ${sh.filter(x => x.ok).length}/${shiftsOf(q.frame).length}`)}
+        ${fo ? item(!!fa, '돌발', fa ? `꼬리 질문에 준비 없이 ${fa.words}단어로 답함` : '꼬리 질문은 건너뜀') : ''}</ul>
+        <p class="hint">내일 훈련은 오늘 답을 메모만 보고 다시 말하는 것으로 시작합니다. 날을 두고 다시 말해야 문장이 내 것이 됩니다.</p>`,
+        foot: '<button class="btn primary" data-act="pHome">홈으로</button>',
+      };
+    }
     case 'card': {
       const c = P.cards[P.i];
       return {
@@ -1332,9 +1434,95 @@ function vPlayer() {
   // 실전 2문제: 화면 맨 위 작은 글에 몇 번째 문제인지 붙입니다.
   if (st.n) r.body = r.body.replace('<p class="eyebrow">', `<p class="eyebrow"><b class="silno">실전 ${st.n}/2</b> · `);
   else if (P.from === 'quiz' && st.t !== 'done') r.body = r.body.replace('<p class="eyebrow">', '<p class="eyebrow"><b class="silno">실전 답하기</b> · ');
+  else if (P.kind === 'train' && ['shadow', 'listen', 'plan', 'speak', 'check'].indexOf(st.t) >= 0) r.body = r.body.replace('<p class="eyebrow">', `<p class="eyebrow"><b class="silno">${trTag(st)}</b> · `);
   const stages = P.kind === 'lesson' && st.stage !== undefined ? `<div class="stagebar" aria-label="레슨 단계">${['배우기', '연습', '실전'].map((s, i) => `<span class="${i === st.stage ? 'on' : i < st.stage ? 'past' : ''}">${s}</span>`).join('')}</div>` : '';
   return `<div class="player"><div class="pbar"><button class="x" data-act="pClose" aria-label="닫기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="레슨 진행" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${P.i + 1}" aria-valuetext="${n}단계 중 ${P.i + 1}단계"><i style="width:${(n > 1 ? P.i / (n - 1) : 1) * 100}%"></i></div><span class="pcount">${P.i + 1}/${n}</span></div>
   <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="레슨 내용">${stages}${r.body}</div><div class="pfoot">${r.foot}</div></div>`;
+}
+
+/* ---------- 훈련 길 ----------
+ * AL 채점 기준에서 IH 답변이 무너지는 곳(시간 틀, 문단, 어휘)과 돌발 상황, 외운 티를 하나씩 겨냥한 하루 훈련입니다.
+ * 규칙과 안내 문구는 train.ts에 있고 여기는 화면과 기록입니다. 채점은 규칙으로만 해서 파일로 열어도 똑같이 됩니다.
+ */
+function trState(P: any, q: any) { P.tr = P.tr || {}; return P.tr[q.qk] || (P.tr[q.qk] = {}); }
+/** 그날 훈련을 끝까지 했는지. 첫 답을 저장한 뒤에도 남은 훈련을 이어서 할 수 있게 레슨 완료와 따로 봅니다. */
+function trainDone(k: string) {
+  const pl = plan(k); if (pl.kind !== 'lesson') return lessonDone(k);
+  const qk = pl.qs[pl.mission].qk;
+  return attempts().some((a: any) => a.qk === qk && (a.lessonDate || a.date) === k && a.train && a.train.done);
+}
+/** 몸풀기에 쓸 지난 답: 그날보다 앞서 말한 가장 최근의 답 */
+function lastAnswer(k: string) {
+  const a = attempts().filter((x: any) => x.date < k && x.words >= 15 && x.qText && x.via !== 'follow').sort((x: any, y: any) => y.at - x.at)[0];   // 꼬리 질문의 답은 빼고, 그날의 큰 답으로
+  return a ? { a, q: { ...mkQ(a.qk, a.qLabel || 'Q', '', a.qText, FRAMES[a.frame] ? a.frame : 'exp'), round: a.round || 0 } } : null;
+}
+/** 돌발 꼬리 질문: 그 주의 문제 해결·비교·이슈 질문 가운데 오늘 하지 않는 것 하나 */
+function followQ(k: string) {
+  const f = followOf(k); if (!f) return null;
+  const p = plan(f.k), q0 = p.qs.find((x: any) => x.qk === f.qk);
+  return q0 ? { q: { ...q0, label: p.topic, role: '' }, meta: { typeKo: p.type, topicKo: p.topic, group: p.group } } : null;
+}
+/** 하루 훈련의 순서: (몸풀기) → 듣고 따라 말하기 → 계획하고 말하기 → 무너진 곳 찾기 → 다시 말하기 → 시간 틀 바꾸기 → (돌발 꼬리 질문) */
+function trainSteps(pl: any, k: string): any[] {
+  const lab = (q: any) => ({ ...q, label: pl.topic, role: '' });   // 레슨에서 쓰는 'Q2 미션' 대신 주제를 적습니다.
+  const ex = lab(pl.qs[pl.model]), mis = lab(pl.qs[pl.mission]), s: any[] = [{ t: 'tintro' }], y = lastAnswer(k), f = followQ(k);
+  if (y) s.push({ t: 'again', q: y.q, aid: y.a.id });
+  if (segments(ex.qk).length) s.push({ t: 'shadow', q: ex });
+  s.push({ t: 'listen', q: mis, test: true, tr: true }, { t: 'plan', q: mis }, { t: 'speak', q: mis }, { t: 'audit', q: mis }, { t: 'redo', q: mis }, { t: 'shift', q: mis });
+  if (f) s.push({ t: 'listen', q: f.q, test: true, follow: true, meta: f.meta }, { t: 'speak', q: f.q, follow: true, meta: f.meta }, { t: 'check', q: f.q, follow: true, meta: f.meta });
+  s.push({ t: 'tdone', q: mis });
+  return s;
+}
+const TR_TAG: any = { again: '몸풀기', shadow: '① 듣고 따라 말하기', audit: '③ 무너진 곳 찾기', redo: '④ 다시 말하기', shift: '⑤ 시간 틀 바꾸기' };
+const trTag = (st: any) => st.follow ? '⑥ 돌발 꼬리 질문' : st.t === 'listen' || st.t === 'plan' || st.t === 'speak' ? '② 계획하고 말하기' : TR_TAG[st.t] || '';
+/** 오늘 훈련에 들어가는 순서만 */
+const trDrills = (P: any) => DRILLS.filter(d => d.k === 'again' ? P.steps.some((x: any) => x.t === 'again') : d.k === 'shadow' ? P.steps.some((x: any) => x.t === 'shadow') : d.k === 'follow' ? P.steps.some((x: any) => x.follow) : true);
+/** 한 번 말한 것의 눈금: 단어, 시간, 분당 단어, 잇는 말, 현재형으로 미끄러진 곳, 되풀이한 흔한 말 */
+function trRound(text: string, secs: number, frame: string) {
+  const w = wc(text);
+  return { text: String(text || '').slice(0, 6000), words: w, secs, wpm: wpmOf(w, secs), conn: connectorsIn(text).length, slips: frame === 'exp' ? slipsIn(text).length : 0, gen: genericIn(text).filter(x => x.flag).reduce((t, x) => t + x.n, 0) };
+}
+/** 내 답에 표시: 현재형으로 미끄러진 것으로 보이는 곳(물결 밑줄)과 되풀이한 흔한 말(점선 밑줄) */
+function auditHtml(text: string, AU: Audit) {
+  let h = esc(text);
+  AU.time.slips.forEach(x => { h = h.replace(new RegExp('\\b' + x.said.replace(' ', '\\s+') + '\\b(?![^<]*>)', 'gi'), m => `<mark class="slip">${m}</mark>`); });
+  AU.vocab.hits.filter(x => x.flag).forEach(x => { h = h.replace(new RegExp('\\b' + x.w.replace(/ /g, '\\s+') + '\\b(?![^<]*>)', 'gi'), m => `<mark class="gen">${m}</mark>`); });
+  return h;
+}
+const tfLine = (g: any) => (['past', 'present', 'future'] as const).map(f => `${TF_NAME[f]} ${g[f].n}`).join(' · ');
+/** 기준마다 기계가 찾은 것 한 줄 */
+function aimEvidence(aim: Aim, AU: Audit) {
+  if (aim === 'time') return `이 질문은 ${AU.time.need.map(f => TF_NAME[f]).join('와 ')}가 중심 · 찾은 표지 ${tfLine(AU.time.got)}${AU.time.slips.length ? ` · 현재형으로 보이는 말 ${AU.time.slips.length}곳` : ''}`;
+  if (aim === 'para') return `${AU.para.words}단어(목표 ${AU.para.target}) · 잇는 말 ${AU.para.conn.length}개${AU.para.conn.length ? `: ${AU.para.conn.slice(0, 5).join(', ')}` : ''}`;
+  const F = AU.vocab.hits.filter(x => x.flag);
+  return F.length ? `되풀이한 말: ${F.map(x => `${x.w} ${x.n}번`).join(', ')}` : '되풀이한 흔한 말을 찾지 못했어요';
+}
+/** 다시 말할 때 보는 카드: 고칠 것 하나와 거기에 쓸 재료 */
+function fixCard(aim: Aim, AU: Audit, k?: string | null) {
+  let extra = '';
+  if (aim === 'time') extra = AU.time.slips.length ? `<ul class="fixlist">${AU.time.slips.map(x => `<li><span class="en">${esc(x.said)}</span> → <b class="en">${esc(x.fix)}</b></li>`).join('')}</ul>` : `<p class="hint">찾은 표지: ${tfLine(AU.time.got)}. 이야기의 처음, 가운데, 끝에서 시간 틀이 같은지 확인하며 말하세요.</p>`;
+  else if (aim === 'para') extra = `<p class="fixlist en">${pairFor(k).map(i => LINKERS[i].en).concat(['because', 'so', 'when']).map(esc).join(' · ')}</p>`;
+  else { const F = AU.vocab.hits.filter(x => x.flag).slice(0, 2), L = F.length ? F : AU.vocab.hits.slice(0, 2); extra = L.length ? `<ul class="fixlist">${L.map(x => `<li><span class="en">${esc(x.w)}</span> → ${GENERIC[x.w].alts.slice(0, 5).map(a => `<b class="en">${esc(a[0])}</b> <span class="ko">${esc(a[1])}</span>`).join(', ')}</li>`).join('')}</ul>` : '<p class="hint">형용사 하나를 더 또렷한 말로 바꿔 보세요. 예: good → relaxing, convenient, impressive</p>'; }
+  return `<section class="fixcard" aria-label="이번에 고칠 것"><p class="fixh"><b>이번에 고칠 것 · ${AIM_NAME[aim]}</b></p><p>${AIM_FIX[aim]}</p>${extra}</section>`;
+}
+/** 고친 것이 숫자로 어떻게 달라졌는지 */
+function fixLine(aim: Aim, a: any, b: any, frame: string) {
+  if (!a || !b) return '';
+  if (aim === 'time') return frame === 'exp' ? `현재형으로 보이는 말 ${a.slips}곳 → ${b.slips}곳` : '시간 틀을 지키며 다시 말했어요';
+  if (aim === 'para') return `잇는 말 ${a.conn}개 → ${b.conn}개`;
+  return `되풀이한 흔한 말 ${a.gen}번 → ${b.gen}번`;
+}
+/** 단어가 떠오르지 않을 때 돌려 말하는 말 */
+const aroundPanel = () => `<section class="stuck around" aria-label="단어가 떠오르지 않을 때"><div class="strow"><p class="stk">단어가 안 떠오르면 · 돌려 말하기</p><p class="stv">${AROUND.slice(0, 3).map(a => `<span class="sti"><span class="en">${esc(a[0])}</span> <span class="ko">${esc(a[1])}</span></span>`).join('<span class="sep" aria-hidden="true">·</span>')}</p></div></section>`;
+function basisHtml() {
+  return `<details class="basis" data-open="basis" ${ui.open.basis ? 'open' : ''}><summary>이 훈련의 근거 · 기준마다 무엇을 겨냥하나</summary><dl class="basisl">${BASIS.map(b => `<div><dt>${esc(b.aim)}</dt><dd>${esc(b.why)}<span class="bdr"><b>훈련</b>${esc(b.drill)}</span><span class="bsrc"><b>근거</b>${esc(b.src)}</span></dd></div>`).join('')}</dl></details>
+  <details class="basis" data-open="exam" ${ui.open.exam ? 'open' : ''}><summary>시험 운영 메모 · 공식 기준, 통념, 앱 밖에서 할 것</summary><p class="stk">공식 문서로 확인되는 것</p><ul class="notes">${EXAM_NOTES.official.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="stk">수험자들 사이의 통념(공식 아님)</p><ul class="notes">${EXAM_NOTES.lore.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="stk">앱 밖에서 더 하면 좋은 것(ACTFL의 권고)</p><ul class="notes">${EXAM_NOTES.outside.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+}
+/** 훈련을 끝낸 것을 그날의 답에 적어 둡니다(고친 것, 회차별 눈금, 시간 틀 바꾸기, 몸풀기). */
+function trFinish(P: any, q: any) {
+  const id = P.att[q.qk], a = id && S.attempts[id]; if (!a || (a.train && a.train.done)) return;
+  const T = trState(P, q), lite = (r: any) => ({ words: r.words, secs: r.secs, wpm: r.wpm, conn: r.conn, slips: r.slips, gen: r.gen });
+  put('attempts', id, { ...a, train: { focus: T.focus || null, rounds: [T.r2, T.r3].filter(Boolean).map(lite), shift: (T.sh || []).filter(Boolean).map((x: any) => ({ to: x.to, ok: x.ok, words: x.words })), again: (P.tr && P.tr['@again']) || null, done: true } });
 }
 
 /* ---------- 5분 퀴즈 ----------
@@ -1993,13 +2181,73 @@ const A: any = {
     const f: any = $(`[data-act="pathUnit"][data-qk="${u.qk}"]`); if (f) { f.focus({ preventScroll: true }); if (f.scrollIntoView) f.scrollIntoView({ block: 'center' }); } else scrollTop();
   },
   setMethod(b: any) {
-    const m = b.dataset.m === 'quiz' ? 'quiz' : 'make';
-    if (m !== method()) { put('meta', 'profile', { ...profile(), method: m, at: Date.now() }); toast(m === 'quiz' ? '퀴즈 길로 바꿨어요. 홈의 큰 버튼이 퀴즈가 되고, 레슨은 아래에 남아 있어요.' : '만드는 길로 바꿨어요. 홈의 큰 버튼이 오늘 레슨이 되고, 퀴즈는 아래에 남아 있어요.'); }
+    const m = METHOD_KEYS.indexOf(b.dataset.m) >= 0 ? b.dataset.m : 'make';
+    if (m !== method()) { put('meta', 'profile', { ...profile(), method: m, at: Date.now() }); toast(m === 'quiz' ? '퀴즈 길로 바꿨어요. 홈의 큰 버튼이 퀴즈가 되고, 레슨은 아래에 남아 있어요.' : m === 'train' ? '훈련 길로 바꿨어요. 홈의 큰 버튼이 오늘 훈련(약 25분)이 되고, 퀴즈는 아래에 남아 있어요.' : '만드는 길로 바꿨어요. 홈의 큰 버튼이 오늘 레슨이 되고, 퀴즈는 아래에 남아 있어요.'); }
     render(true); const f = $(`[data-act="setMethod"][data-m="${m}"]`); if (f) f.focus({ preventScroll: true });
   },
   methodInfo() { ui.methodInfo = !ui.methodInfo; render(true); const f = $('[data-act="methodInfo"]'); if (f) f.focus({ preventScroll: true }); },
   /** 실전 답하기를 끝낸 뒤: 다음 걸음으로 */
   pNextStep() { closePlayer(); A.qzStart(); },
+  // ---------- 훈련 길 ----------
+  async trAgain() {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'again') return;
+    await endMic(); hush();
+    const key = st.q.qk + '@re', text = (ui.drafts[key] || '').trim(), a = S.attempts[st.aid];
+    if (wc(text) < 3) { toast('말하거나 입력한 뒤 넘어가세요. 오늘은 넘기려면 건너뛰기를 누르세요.'); return; }
+    P.tr = P.tr || {}; P.tr['@again'] = { qk: st.q.qk, words: wc(text), secs: ui.t0[key] ? Math.round((Date.now() - ui.t0[key]) / 1000) : 0, prev: a ? a.words : 0 };
+    delete ui.drafts[key]; delete ui.t0[key]; saveCache(ui.drafts);
+    P.i++; enterStep(true);
+  },
+  trFocus(b: any) {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'audit') return;
+    const a = b.dataset.a; if (AIMS.indexOf(a) < 0) return;
+    trState(P, st.q).focus = a; queueResume(); render(true);
+    const f = $(`[data-act="trFocus"][data-a="${a}"]`); if (f) f.focus({ preventScroll: true });
+  },
+  async trNext() {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'redo') return;
+    const q = st.q, T = trState(P, q), r = Math.min(2, T.r || 0);
+    await endMic(); hush();
+    if (r >= 2) { P.i++; enterStep(true); return; }
+    const key = q.qk + (r === 0 ? '@t2' : '@t3'), text = (ui.drafts[key] || '').trim();
+    if (wc(text) < 3) { toast('말하거나 입력한 뒤 넘어가세요.'); return; }
+    T[r === 0 ? 'r2' : 'r3'] = trRound(text, ui.t0[key] ? Math.round((Date.now() - ui.t0[key]) / 1000) : 0, q.frame);
+    T.r = r + 1;
+    if (T.r === 2) { [q.qk + '@t2', q.qk + '@t3'].forEach(k => { delete ui.drafts[k]; delete ui.t0[k]; }); saveCache(ui.drafts); }
+    queueResume(); render(true); const pb = $('#pbody'); if (pb) pb.scrollTop = 0;
+  },
+  trPrev() {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'redo') return;
+    const T = trState(P, st.q); stopMic(); hush();
+    if (!T.r) { A.pPrev(); return; }
+    T.r--;
+    const key = st.q.qk + (T.r === 0 ? '@t2' : '@t3'), old = T.r === 0 ? T.r2 : T.r3;
+    if (old && !ui.drafts[key]) ui.drafts[key] = old.text;
+    queueResume(); render(true); const pb = $('#pbody'); if (pb) pb.scrollTop = 0;
+  },
+  async trShift() {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'shift') return;
+    await endMic(); hush();
+    const q = st.q, T = trState(P, q), SH = shiftsOf(q.frame), i = Math.min(SH.length - 1, T.s || 0), key = `${q.qk}@s${i}`, text = (ui.drafts[key] || '').trim();
+    if (wc(text) < 3) { toast('말하거나 입력한 뒤 확인을 누르세요.'); return; }
+    const c = shiftCheck(text, SH[i].to);
+    T.sh = T.sh || []; T.sh[i] = { to: SH[i].to, text: text.slice(0, 2000), words2: wc(text), ok: c.ok, n: c.n, words: c.words };
+    queueResume(); render(true); const pb = $('#pbody'); if (pb) pb.scrollTop = 0;
+    live(c.ok ? `${TF_NAME[SH[i].to]} 표지 ${c.n}개를 찾았어요.` : `${TF_NAME[SH[i].to]} 표지가 모자라요.`);
+  },
+  trShiftRetry() {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'shift') return;
+    const T = trState(P, st.q), i = T.s || 0; if (T.sh) T.sh[i] = null;
+    queueResume(); render(true); const ta = $('#answer'); if (ta) ta.focus();
+  },
+  trShiftNext() {
+    const P = ui.player, st = P && P.steps[P.i]; if (!st || st.t !== 'shift') return;
+    const q = st.q, T = trState(P, q), SH = shiftsOf(q.frame), i = T.s || 0, key = `${q.qk}@s${i}`;
+    delete ui.drafts[key]; delete ui.t0[key]; saveCache(ui.drafts);
+    if (i < SH.length - 1) { T.s = i + 1; queueResume(); render(true); const pb = $('#pbody'); if (pb) pb.scrollTop = 0; return; }
+    P.i++; enterStep(true);
+  },
+
   pathSec(b: any) { const s = +b.dataset.s, cur = b.getAttribute('aria-expanded') === 'true'; ui.pathSec = cur ? -9 : s; render(true); const f = $(`[data-act="pathSec"][data-s="${s}"]`); if (f) f.focus({ preventScroll: true }); },
   pathUnit(b: any) { const qk = b.dataset.qk; ui.pathUnit = ui.pathUnit === qk ? null : qk; render(true); const f = $(`[data-act="pathUnit"][data-qk="${qk}"]`); if (f) f.focus({ preventScroll: true }); },
   openDay(b: any) { startLesson(b.dataset.k); },
@@ -2047,7 +2295,7 @@ const A: any = {
     const B = bdState(P, st.q), i = +b.dataset.i; B.jn[i] = String(b.dataset.j || ''); queueResume(); render(true);
     const nb = $(`[data-act="bJoin"][data-i="${i}"][aria-checked="true"]`); if (nb) nb.focus({ preventScroll: true });
   },
-  pClose() { const P = ui.player; if (!P) return; const mid = P.date && P.i > 0 && P.steps[P.i].t !== 'done'; closePlayer(); render(true); scrollTop(); if (mid) toast('여기까지 저장했습니다. 홈에서 이어서 할 수 있습니다.'); },
+  pClose() { const P = ui.player; if (!P) return; const mid = P.date && P.i > 0 && !isEnd(P.steps[P.i]); closePlayer(); render(true); scrollTop(); if (mid) toast('여기까지 저장했습니다. 홈에서 이어서 할 수 있습니다.'); },
   pHome() { closePlayer(); render(true); scrollTop(); },
   pPlayQ() {
     const P = ui.player, st = P && P.steps[P.i]; if (!st || !st.q) return;
@@ -2117,7 +2365,7 @@ const A: any = {
         });
         for (let i = 0; i < B.sh.length; i++) if (typeof B.sh[i] !== 'string') B.sh[i] = '';
         P.en = P.en || {}; P.en[q.qk] = { src: memo, dr: drafts, by: got.by, ...r };
-        if (P.date) { ui.resume[P.date] = resumeOf(P); saveUi(); }
+        if (P.date) { ui.resume[rkOf(P)] = resumeOf(P); saveUi(); }
         done = true;
         toast(put && kept ? `${put}칸을 AI 문장으로 바꿨어요. 내가 영어로 쓴 ${kept}칸은 그대로 두고 칸 아래에 보여 드려요.` : put ? `${put}칸에 AI 문장을 넣었어요. 고쳐 쓰고 소리 내어 읽어 보세요.` : '내가 영어로 쓴 칸은 그대로 두고, AI 문장은 칸 아래에 보여 드려요.');
       }
@@ -2248,13 +2496,13 @@ const A: any = {
   async pSave() {
     const P = ui.player; if (!P) return;
     await endMic();
-    const q = P.steps[P.i].q, text = (ui.drafts[q.qk] || '').trim();
+    const st0 = P.steps[P.i], M = st0.meta || {}, q = st0.q, text = (ui.drafts[q.qk] || '').trim();
     if (wc(text) < 3) { toast('답변을 먼저 말하거나 입력해 주세요.'); return; }
     const secs = ui.t0[q.qk] ? Math.round((Date.now() - ui.t0[q.qk]) / 1000) : 0, words = wc(text), target = targetWords(P.phase), id = uid();
     const memo = planMemo(P, q), en = k2eFresh(P, q), X = P.ex && P.ex[q.qk], exLines = exDoneLines(q, X);
     const B = P.bd && P.bd[q.qk] ? bdState(P, q) : null, Lk = B ? linked(q, B) : null, nS = FRAMES[q.frame].steps.length;
     const build = Lk && Lk.text ? { short: Array.from({ length: nS }, (_, i) => okEn(bShort(B, i)) ? bShort(B, i) : ''), long: Array.from({ length: nS }, (_, i) => slotLong(q, B, i)), joins: Array.from({ length: nS }, (_, i) => { const r = Lk.rows.find(x => x.i === i); return r ? r.j : ''; }), text: Lk.text.slice(0, 6000) } : null;
-    put('attempts', id, { id, qk: q.qk, round: rOf(q), memo: memo.some(Boolean) ? memo : null, en: en.some(Boolean) ? en : null, ex: exLines.some(Boolean) ? { kw: str(X.kw, MEMO_MAX), lines: exLines } : null, build, links: P.kind === 'diag' ? null : pairFor(P.date), qText: q.text, qLabel: q.label, frame: q.frame, typeKo: P.type, topicKo: P.topic, group: P.group, date: today(), lessonDate: P.date, ...(P.from === 'quiz' ? { via: 'quiz' } : {}), at: Date.now(), answer: text.slice(0, 6000), spoken: !!ui.spoken[q.qk], secs, words, target, fb: null,
+    put('attempts', id, { id, qk: q.qk, round: rOf(q), memo: memo.some(Boolean) ? memo : null, en: en.some(Boolean) ? en : null, ex: exLines.some(Boolean) ? { kw: str(X.kw, MEMO_MAX), lines: exLines } : null, build, links: P.kind === 'diag' ? null : pairFor(P.date), qText: q.text, qLabel: q.label, frame: q.frame, typeKo: M.typeKo || P.type, topicKo: M.topicKo || P.topic, group: M.group || P.group, date: today(), lessonDate: P.date, ...(P.from === 'quiz' ? { via: 'quiz' } : P.kind === 'train' ? { via: st0.follow ? 'follow' : 'train' } : {}), at: Date.now(), answer: text.slice(0, 6000), spoken: !!ui.spoken[q.qk], secs, words, target, fb: null,
       self: { items: checkItems(q.frame), checks: { connect: connectorsIn(text).length >= 3, length: words >= target }, done: false } });
     P.att[q.qk] = id;
     delete ui.drafts[q.qk]; delete ui.t0[q.qk]; saveCache(ui.drafts);
