@@ -2,7 +2,7 @@
 // 화면과 저장은 main.ts가 맡고, 여기에는 화면 없이 돌릴 수 있는 계산만 둡니다(검사 스크립트도 이 파일을 그대로 씁니다).
 // 내용은 모두 이 앱의 추천 답변에서 가져옵니다: ③ 짧은 문장과 그 한국어 뜻, ④ 살 붙이기 틀의 예, ⑤ 잇는 말, 핵심 표현.
 import { START, TOPICS, plan } from './curriculum';
-import { addDays } from './util';
+import { addDays, dowOf } from './util';
 import { SHORT, leadOf } from './answers/short';
 import { K1 } from './answers/shortko1';
 import { K2 } from './answers/shortko2';
@@ -16,7 +16,8 @@ import { LINKERS, HANGUL } from './answers/expand';
 export const SHORT_KO: Record<string, string[]> = { ...K1, ...K2 };
 
 /* ---------- 학습 길: 질문 하나가 단계 하나, 단계마다 퀴즈 세 번 ---------- */
-export interface Unit { qk: string; frame: string; text: string; label: string; topic: string; sec: number; n: number }
+/** k: 이 질문이 처음 나오는 레슨 날짜(실전 답하기에서 그날의 질문을 그대로 씁니다) */
+export interface Unit { qk: string; frame: string; text: string; label: string; topic: string; sec: number; n: number; k: string }
 export const STAGE_NAMES = ['뜻 익히기', '잇고 붙이기', '말하기'];
 export const STAGE_HINT = ['뜻을 알아보고 낱말을 순서대로 놓습니다', '잇는 말을 고르고 살 붙인 문장을 만듭니다', '한글만 보고 영어로 말합니다'];
 let UNITS: Unit[] | null = null;
@@ -25,7 +26,7 @@ const SPECIAL = ['2026-12-18', '2026-12-19', '2026-12-20'];
 export function units(): Unit[] {
   if (UNITS) return UNITS;
   const out: Unit[] = [], seen = new Set<string>();
-  const add = (k: string, sec: number) => { const pl = plan(k); if (pl.kind === 'mock') return; pl.qs.forEach((q: any) => { if (seen.has(q.qk) || !SHORT[q.qk] || !SHORT_KO[q.qk]) return; seen.add(q.qk); out.push({ qk: q.qk, frame: q.frame, text: q.text, label: q.label, topic: pl.topic, sec, n: SHORT[q.qk].length }); }); };
+  const add = (k: string, sec: number) => { const pl = plan(k); if (pl.kind === 'mock') return; pl.qs.forEach((q: any) => { if (seen.has(q.qk) || !SHORT[q.qk] || !SHORT_KO[q.qk]) return; seen.add(q.qk); out.push({ qk: q.qk, frame: q.frame, text: q.text, label: q.label, topic: pl.topic, sec, n: SHORT[q.qk].length, k }); }); };
   SPECIAL.forEach(k => add(k, 0));
   for (let i = 0; i < 56; i++) add(addDays(START, i), Math.floor(i / 7) + 1);
   return UNITS = out;
@@ -278,22 +279,60 @@ export function dueOf(rv: RvMap, day: string): { it: Item; box: number }[] {
 }
 
 /* ---------- 진도, 하루 목표, 연속 학습 ---------- */
-export interface QuizDoc { u: Record<string, number>; rv: RvMap; days: Record<string, number[]>; goal: number; at?: number }
+/** goal: 만드는 길에서 곁들이는 퀴즈의 하루 목표(1~3회), goalQ: 퀴즈 길의 하루 목표(2·4·8회. 질문 하나에 퀴즈 세 번과 실전 답하기 한 번, 모두 4회가 듭니다) */
+export interface QuizDoc { u: Record<string, number>; rv: RvMap; days: Record<string, number[]>; goal: number; goalQ: number; at?: number }
+export const GOALS = [1, 2, 3], GOALS_Q = [2, 4, 8];
 export function quizDoc(raw: any): QuizDoc {
   const r = raw && typeof raw === 'object' ? raw : {}, obj = (x: any) => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
   const u: Record<string, number> = {}, rv: RvMap = {}, days: Record<string, number[]> = {};
   Object.keys(obj(r.u)).forEach(k => { const n = Math.round(+r.u[k]); if (n > 0) u[k] = Math.min(3, n); });
   Object.keys(obj(r.rv)).forEach(k => { const x = r.rv[k]; if (x && typeof x.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.d)) rv[k] = { b: Math.max(0, Math.min(GAPS.length - 1, Math.round(+x.b) || 0)), d: x.d, w: Math.max(1, Math.round(+x.w) || 1) }; });
   Object.keys(obj(r.days)).forEach(k => { const x = r.days[k]; if (/^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(x)) days[k] = [Math.max(0, Math.round(+x[0]) || 0), Math.max(0, Math.round(+x[1]) || 0), Math.max(0, Math.round(+x[2]) || 0)]; });
-  return { u, rv, days, goal: Math.max(1, Math.min(3, Math.round(+r.goal) || 1)) };
+  const gq = Math.round(+r.goalQ);
+  return { u, rv, days, goal: Math.max(1, Math.min(3, Math.round(+r.goal) || 1)), goalQ: GOALS_Q.indexOf(gq) >= 0 ? gq : 4 };
 }
-/** 다음에 풀 퀴즈: 오늘 레슨의 질문이 먼저, 다 했으면 이번 주의 남은 단계, 그다음 지난 주(가까운 주부터), 마지막으로 앞으로 올 주 */
-export function nextUp(u: Record<string, number>, day: string): { qk: string; stage: number; today: boolean } | null {
-  const U = units(), left = (qk: string) => (u[qk] || 0) < 3, pl = plan(day);
-  const t = pl.qs.map((q: any) => q.qk).filter((qk: string) => !!unitOf(qk) && left(qk))[0];
-  if (t) return { qk: t, stage: u[t] || 0, today: true };
+/** 풀 차례: 오늘 레슨의 질문이 먼저, 그다음 이번 주, 지난 주(가까운 주부터), 마지막으로 앞으로 올 주 */
+export function orderOf(day: string): { u: Unit; today: boolean }[] {
+  const U = units(), pl = plan(day), first: Unit[] = [];
+  pl.qs.forEach((q: any) => { const x = unitOf(q.qk); if (x && first.indexOf(x) < 0) first.push(x); });
   const cur = pl.special ? 0 : Math.min(8, pl.C || 0), rank = (sec: number) => sec === cur ? 0 : sec < cur ? cur - sec : 100 + sec;
-  const p = U.map((x, i) => ({ x, i })).filter(o => left(o.x.qk)).sort((a, b) => rank(a.x.sec) - rank(b.x.sec) || a.i - b.i)[0];
-  return p ? { qk: p.x.qk, stage: u[p.x.qk] || 0, today: false } : null;
+  const rest = U.map((x, i) => ({ x, i })).filter(o => first.indexOf(o.x) < 0).sort((a, b) => rank(a.x.sec) - rank(b.x.sec) || a.i - b.i).map(o => o.x);
+  return first.map(x => ({ u: x, today: true })).concat(rest.map(x => ({ u: x, today: false })));
 }
+/** 다음에 풀 퀴즈(만드는 길에서 곁들일 때): 퀴즈 세 번이 남은 첫 질문 */
+export function nextUp(u: Record<string, number>, day: string): { qk: string; stage: number; today: boolean } | null {
+  const o = orderOf(day).find(x => (u[x.u.qk] || 0) < 3);
+  return o ? { qk: o.u.qk, stage: u[o.u.qk] || 0, today: o.today } : null;
+}
+/** 실전 답하기의 단계 번호(퀴즈 세 번 0~2 다음) */
+export const SPEAK_STAGE = 3;
+/**
+ * 퀴즈 길의 다음 걸음: 질문마다 퀴즈 세 번을 끝내면 실전 답하기(stage 3)까지 하고 다음 질문으로 넘어갑니다.
+ * spoke: 그 질문에 길게 답한 기록이 있는지(레슨에서 답한 것도 칩니다)
+ */
+export function nextStep(u: Record<string, number>, spoke: (qk: string) => boolean, day: string): { qk: string; stage: number; today: boolean } | null {
+  const o = orderOf(day).find(x => (u[x.u.qk] || 0) < 3 || !spoke(x.u.qk));
+  return o ? { qk: o.u.qk, stage: Math.min(SPEAK_STAGE, u[o.u.qk] || 0), today: o.today } : null;
+}
+/** 퀴즈 길에서 끝낸 걸음 수: 질문마다 퀴즈 세 번과 실전 답하기 한 번 */
+export const stepsDone = (u: Record<string, number>, spoke: (qk: string) => boolean) => units().reduce((n, x) => n + Math.min(3, u[x.qk] || 0) + (spoke(x.qk) ? 1 : 0), 0);
 export const stagesDone = (u: Record<string, number>) => units().reduce((n, x) => n + Math.min(3, u[x.qk] || 0), 0);
+
+/* ---------- 이번 주 그래프, 고비 축하 ---------- */
+/** 그 주(월~일)의 날마다: 퀴즈 횟수와 한 번에 맞힌 문제 수 */
+export function weekOf(days: Record<string, number[]>, day: string): { k: string; n: number; right: number }[] {
+  const mon = addDays(day, -((dowOf(day) + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => { const k = addDays(mon, i), x = days[k] || [0, 0, 0]; return { k, n: x[0] || 0, right: x[1] || 0 }; });
+}
+export const STREAK_MARKS = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 300, 365];
+export const UNIT_MARKS = [1, 10, 25, 50, 75, 110];
+/** 축하할 고비: 연속 학습이 새 고비에 닿았을 때, 퀴즈를 끝낸 질문 수가 고비를 넘었을 때, 한 묶음을 다 끝냈을 때 */
+export function milestones(o: { streak0: number; streak1: number; u0: Record<string, number>; u1: Record<string, number>; qk?: string | null }): string[] {
+  const out: string[] = [], U = units(), cnt = (u: Record<string, number>) => U.filter(x => (u[x.qk] || 0) >= 3).length;
+  if (o.streak1 > o.streak0 && STREAK_MARKS.indexOf(o.streak1) >= 0) out.push(`연속 ${o.streak1}일째예요`);
+  const a = cnt(o.u0), b = cnt(o.u1), m = UNIT_MARKS.filter(x => a < x && b >= x).pop();
+  if (m) out.push(m === 1 ? '첫 질문의 퀴즈 세 번을 모두 끝냈어요' : b >= U.length ? '모든 질문의 퀴즈를 끝냈어요' : `질문 ${m}개의 퀴즈를 끝냈어요`);
+  const un = o.qk ? unitOf(o.qk) : null;
+  if (un) { const list = U.filter(x => x.sec === un.sec), all = (u: Record<string, number>) => list.every(x => (u[x.qk] || 0) >= 3); if (!all(o.u0) && all(o.u1)) out.push(`${secName(un.sec)} 묶음의 퀴즈를 모두 끝냈어요`); }
+  return out;
+}

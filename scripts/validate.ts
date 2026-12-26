@@ -14,7 +14,7 @@ import { stepsOf, joinsOf, kindOf, ASKS, KIND, whyOf } from '../src/answers/ask'
 import { phraseHints, putWord } from '../src/answers/fit';
 import { JOINS, GROW, growLines, jointOf, addsOf, joinText, defaultJoin } from '../src/answers/build';
 import { KO } from '../src/answers/ko';
-import { units, itemsOf, itemOf, pairsOf, buildSession, buildReview, prepEx, rngOf, chunksOf, wordsOf, norm, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, stagesDone, SHORT_KO, GAPS, type RvMap } from '../src/quiz';
+import { units, itemsOf, itemOf, pairsOf, buildSession, buildReview, prepEx, rngOf, chunksOf, wordsOf, norm, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, nextStep, orderOf, stepsDone, stagesDone, weekOf, milestones, SPEAK_STAGE, GOALS_Q, secName, SHORT_KO, GAPS, type RvMap } from '../src/quiz';
 import { FIT, fitLines, koParts, normFit } from '../src/answers/fit';
 
 const seen = new Map<string, any>();
@@ -360,6 +360,22 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
   const n1 = nextUp({}, '2026-12-22'), n2 = nextUp({ 'c1-tue1': 3 }, '2026-12-22'), n3 = nextUp({ 'c1-tue1': 3, 'c1-tue2': 3 }, '2026-12-22'), full: Record<string, number> = {}; U.forEach(u => { full[u.qk] = 3; });
   const n4 = nextUp({ ...full, 's-d1': 0, 'c2-mon1': 0 }, '2026-12-22'), n5 = nextUp({ ...full, 'c2-mon1': 1 }, '2026-12-22');
   if (!n1 || n1.qk !== 'c1-tue1' || n1.stage !== 0 || !n1.today || !n2 || n2.qk !== 'c1-tue2' || !n3 || n3.qk !== 'c1-mon1' || n3.today || !n4 || n4.qk !== 's-d1' || !n5 || n5.qk !== 'c2-mon1' || n5.stage !== 1 || nextUp(full, '2026-12-22') || stagesDone(full) !== U.length * 3) problems.push('다음 퀴즈 고르기가 다름');
+  // 학습법(퀴즈 길): 단계마다 그 질문이 나오는 레슨 날짜, 풀 차례, 실전 답하기까지의 다음 걸음, 하루 목표, 주간 집계, 고비 축하
+  U.forEach(u => { const q = plan(u.k).qs.find((x: any) => x.qk === u.qk); if (!q || q.text !== u.text) problems.push(`${u.qk}: 실전 답하기에 쓸 질문을 ${u.k} 레슨에서 찾지 못함`); });
+  const O = orderOf('2026-12-22');
+  if (O.length !== U.length || new Set(O.map(o => o.u.qk)).size !== U.length || O[0].u.qk !== 'c1-tue1' || O[1].u.qk !== 'c1-tue2' || !O[1].today || O[2].today || O[2].u.qk !== 'c1-mon1') problems.push('퀴즈를 푸는 차례가 다름');
+  ['2026-12-18', '2026-12-22', '2026-12-27', '2027-01-13', '2027-03-02'].forEach(day => { [{}, { 'c1-tue1': 3 }, full, { ...full, 'c3-a1': 2 }].forEach((u: any) => { const a = nextUp(u, day), o = orderOf(day).find(x => (u[x.u.qk] || 0) < 3); if ((a ? a.qk + a.stage + a.today : '') !== (o ? o.u.qk + (u[o.u.qk] || 0) + o.today : '')) problems.push(`${day}: 다음 퀴즈와 푸는 차례가 어긋남`); }); });
+  const none = () => false, all = () => true, only = (...qs: string[]) => (qk: string) => qs.indexOf(qk) >= 0;
+  const s1 = nextStep({}, none, '2026-12-22'), s2 = nextStep({ 'c1-tue1': 3 }, none, '2026-12-22'), s3 = nextStep({ 'c1-tue1': 3 }, only('c1-tue1'), '2026-12-22'), s4 = nextStep({ 'c1-tue1': 2 }, only('c1-tue1'), '2026-12-22'), s5 = nextStep(full, only(...U.map(u => u.qk).filter(q => q !== 'c5-b2')), '2026-12-22');
+  if (!s1 || s1.qk !== 'c1-tue1' || s1.stage !== 0 || !s2 || s2.qk !== 'c1-tue1' || s2.stage !== SPEAK_STAGE || !s2.today || !s3 || s3.qk !== 'c1-tue2' || s3.stage !== 0 || !s4 || s4.qk !== 'c1-tue1' || s4.stage !== 2 || !s5 || s5.qk !== 'c5-b2' || s5.stage !== SPEAK_STAGE || s5.today || nextStep(full, all, '2026-12-22') || !nextStep(full, none, '2026-12-22')) problems.push('퀴즈 길의 다음 걸음이 다름');
+  if (stepsDone({}, none) !== 0 || stepsDone(full, all) !== U.length * 4 || stepsDone({ 'c1-tue1': 2 }, only('c1-tue1', 'c1-tue2')) !== 4) problems.push('퀴즈 길에서 끝낸 걸음 수가 다름');
+  if (quizDoc(null).goalQ !== 4 || quizDoc({ goalQ: 8 }).goalQ !== 8 || quizDoc({ goalQ: 6 }).goalQ !== 4 || quizDoc({ goalQ: '2' }).goalQ !== 2 || GOALS_Q.join() !== '2,4,8' || doc.goalQ !== 4) problems.push('퀴즈 길의 하루 목표 다듬기가 다름');
+  const W = weekOf({ '2026-12-21': [1, 7, 9], '2026-12-22': [3, 20, 27], '2026-12-27': [1, 5, 8], '2026-12-28': [9, 9, 9] }, '2026-12-24');
+  if (W.length !== 7 || W[0].k !== '2026-12-21' || W[6].k !== '2026-12-27' || W.map(x => x.right).join() !== '7,20,0,0,0,0,5' || W[1].n !== 3 || weekOf({}, '2026-12-27')[0].k !== '2026-12-21' || weekOf({}, '2026-12-28')[0].k !== '2026-12-28') problems.push('이번 주 집계가 다름');
+  const sec1 = U.filter(u => u.sec === 1), sec1u: Record<string, number> = {}; sec1.forEach(u => { sec1u[u.qk] = 3; });
+  const m1 = milestones({ streak0: 2, streak1: 3, u0: {}, u1: { 'c1-tue1': 3 }, qk: 'c1-tue1' }), m2 = milestones({ streak0: 3, streak1: 3, u0: { 'c1-tue1': 3 }, u1: { 'c1-tue1': 3, 'c1-tue2': 2 }, qk: 'c1-tue2' });
+  const m3 = milestones({ streak0: 4, streak1: 5, u0: { ...sec1u, 'c1-b2': 2 }, u1: sec1u, qk: 'c1-b2' }), m4 = milestones({ streak0: 6, streak1: 7, u0: { ...full, 'c8-b2': 2 }, u1: full, qk: 'c8-b2' }), m5 = milestones({ streak0: 0, streak1: 1, u0: full, u1: full, qk: null });
+  if (m1.join('|') !== '연속 3일째예요|첫 질문의 퀴즈 세 번을 모두 끝냈어요' || m2.length || m3.join('|') !== '1주차 · 영화 보기 묶음의 퀴즈를 모두 끝냈어요' || m4.join('|') !== '연속 7일째예요|모든 질문의 퀴즈를 끝냈어요|' + secName(8) + ' 묶음의 퀴즈를 모두 끝냈어요' || m5.length) problems.push(`고비 축하가 다름: ${[m1, m2, m3, m4, m5].map(x => x.join('|')).join(' / ')}`);
   console.log(`퀴즈: 단계 ${U.length}개 · 한국어 뜻 ${nKo}개 · 만들어 본 문제 ${nEx}개(${Object.keys(types).map(k => `${k} ${types[k]}`).join(', ')})`);
 }
 if (process.argv.includes('--review')) {

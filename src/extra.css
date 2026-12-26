@@ -821,3 +821,43 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .goalmet{margin:0;align-self:center;padding:6px 14px;border-radius:999px;background:color-mix(in srgb,var(--good) 14%,var(--surface));color:color-mix(in srgb,var(--good) 80%,var(--ink));font-size:14px;font-weight:600}
 .quiz .pfoot .btn.side{flex:0 0 auto}
 @media (max-width:359px){.qtile{font-size:16.5px;padding:6px 11px}.qzko{font-size:16.5px}}
+/* ---------- 학습법 고르기 ---------- */
+.methodbar{display:flex;flex-direction:column;gap:8px}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px}
+.mhead h2{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.mhead .link{min-height:36px;font-size:13.5px}
+.mseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:15px;background:color-mix(in srgb,var(--line) 55%,var(--bg))}
+.mseg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:54px;padding:7px 8px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font-family:var(--ui);cursor:pointer;min-width:0}
+.mseg button b{font-size:15px;font-weight:600;color:var(--ink)}
+.mseg button span{font-size:12.5px}
+.mseg button.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.mseg button.on b{color:var(--accent)}
+.mseg button.on b::before{content:"✓ ";font-weight:700}
+.minfo{display:flex;flex-direction:column;gap:8px}
+.mcomp{margin:0;display:flex;flex-direction:column;gap:8px}
+.mcomp div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.mcomp dt{font-size:14.5px;font-weight:700;margin-bottom:3px}
+.mcomp dd{margin:0;font-size:14px;line-height:1.65}
+.mcomp dd b{font-weight:600}
+.minfo .hint{margin:0}
+.minfo .hint b{color:var(--ink);font-weight:600}
+/* 퀴즈 길의 홈 */
+.gring.lg{width:64px;height:64px}
+.useg{white-space:nowrap}
+.quizcard.main .qcmeta{margin-top:-2px}
+.sdots i.sp{width:8px;height:8px;border-radius:50%;margin-left:2px}
+.pathwrap>.hint{margin:0}
+/* 이번 주 그래프 */
+.weekbars{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.weekbars h2{margin:0;font-size:14.5px;font-weight:600;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
+.weekbars h2 b{font:600 18px var(--mono);font-variant-numeric:tabular-nums}
+.weekbars h2 .hint{margin:0 0 0 auto;font-weight:400;font-size:13px}
+.bars7{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:84px}
+.bars7 li{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%;min-width:0}
+.bars7 .v{min-height:15px;font:500 11.5px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.bars7 i{display:block;width:100%;max-width:26px;border-radius:5px 5px 2px 2px;background:var(--line)}
+.bars7 li.has i{background:var(--good)}
+.bars7 .d{font-size:12px;color:var(--muted)}
+.bars7 li.today .d{color:var(--ink);font-weight:700}
+.goalmet.mark{background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 86%,var(--ink))}
+.goalmet+.goalmet{margin-top:-4px}

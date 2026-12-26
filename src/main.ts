@@ -11,7 +11,7 @@ import { fitLines, fitTpls, tplLine, koParts, normFit, phraseHints, putWord, typ
 import { LINKERS, FILLERS, linesFor, hintsFor, koWords, sentenceOf, cleanBlank, HANGUL, pairIdx, linksUsed, modeOf, MODE_TENSE } from './answers/expand';
 import { splitSentences, marksIn } from './answers/core';
 import { caps, inClaude, speech, say, sayRepeat, lastSayIssue, whenSoundOn, hush, canSpeak, initPlatform, paceInfo, paceTarget, setPaceTarget, onPace, onSayFail, onSpeech, onSoundEvent, soundIssue, sound, voiceInfo, setVoice, PACE_OPTIONS, PACE_DEFAULT } from './platform';
-import { units, unitOf, unitName, secName, STAGE_NAMES, STAGE_HINT, EX_ASK, buildSession, buildReview, prepEx, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, stagesDone, type QuizDoc, type ExType, type Unit } from './quiz';
+import { units, unitOf, unitName, secName, STAGE_NAMES, STAGE_HINT, EX_ASK, buildSession, buildReview, prepEx, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, nextStep, stepsDone, stagesDone, weekOf, milestones, SPEAK_STAGE, GOALS, GOALS_Q, type QuizDoc, type ExType, type Unit } from './quiz';
 import { S, sync, put, del, loadCache, saveCache, queueCache, connectDb, exportData, importData, attempts, attemptsOf, mocks, profile, savedStory, selfScore, setNotifier } from './store';
 
 const view: any = $('#view');
@@ -50,6 +50,20 @@ function streak() { const qd = QZ().days, days = new Set([...attempts().map(a =>
 /** 퀴즈 기록: 단계별 진도, 틀려서 다시 나올 문장, 날짜별 푼 횟수, 하루 목표 */
 const QZ = (): QuizDoc => quizDoc(S.meta.quiz);
 const saveQuiz = (d: QuizDoc) => put('meta', 'quiz', { ...d, at: Date.now() });
+/**
+ * 고른 학습법. 기록과 함께 저장해 다른 기기에서도 같습니다.
+ * make 만드는 길: 하루 35분 레슨이 중심이고 퀴즈는 곁들입니다(처음 값).
+ * quiz 퀴즈 길: 5분 퀴즈와 실전 답하기가 중심이고 레슨은 골라서 합니다.
+ */
+const method = (): 'make' | 'quiz' => profile().method === 'quiz' ? 'quiz' : 'make';
+const quizWay = () => method() === 'quiz';
+/** 그 질문에 길게 답한 기록이 있는지(레슨에서 답한 것도 칩니다) */
+const spokeFn = () => { const set = new Set<string>(attempts().map((a: any) => a.qk)); return (qk: string) => set.has(qk); };
+/** 오늘 한 것: 만드는 길에서는 퀴즈 횟수, 퀴즈 길에서는 퀴즈와 길게 답한 횟수를 합칩니다. */
+const dayCount = (d: QuizDoc) => { const k = today(); return ((d.days[k] || [0])[0] || 0) + (quizWay() ? attempts().filter((a: any) => a.date === k).length : 0); };
+const dayGoal = (d: QuizDoc) => quizWay() ? d.goalQ : d.goal;
+/** 다음에 할 것. 퀴즈 길에서는 퀴즈 세 번 뒤에 실전 답하기(stage 3)가 이어집니다. */
+const nextOf = (d: QuizDoc) => quizWay() ? nextStep(d.u, spokeFn(), today()) : nextUp(d.u, today());
 const knownMap = (): any => (S.meta.expr && S.meta.expr.known) || {};
 /** 지금 변형 회차. 8주 과정을 한 바퀴 돌 때마다 1씩 늘어납니다(0이면 기본). */
 const curRound = (): number => plan(today()).round || 0;
@@ -64,7 +78,7 @@ function lessonDone(k: string) {
   if (pl.kind === 'mock') return mocks().some(m => (m.lessonDate || m.date) === k);
   if (pl.kind === 'diag') return pl.qs.every((q: any) => attemptsOf(q.qk).length > 0);
   const qk = pl.qs[pl.mission].qk;
-  return attempts().some(a => a.qk === qk && (a.lessonDate || a.date) === k);
+  return attempts().some(a => a.qk === qk && a.via !== 'quiz' && (a.lessonDate || a.date) === k);
 }
 
 const CHECKS: any = {
@@ -940,13 +954,37 @@ function ring(p: number, done: boolean) {
 function weekPath(k: string) {
   const mon = addDays(addDays(k, -((dowOf(k) + 6) % 7)), 7 * ui.weekOff);
   const label = ui.weekOff === 0 ? '이번 주' : ui.weekOff === -1 ? '지난주' : ui.weekOff === 1 ? '다음 주' : `${md(mon)} ~ ${md(addDays(mon, 6))}`;
+  const qw = quizWay(), d = QZ(), sp = spokeFn();
   let h = `<section class="pathwrap"><div class="weeknav"><button class="btn sm" data-act="week" data-d="-1" aria-label="이전 주">‹</button><h2>${label} 학습 경로</h2><button class="btn sm" data-act="week" data-d="1" aria-label="다음 주">›</button></div><ol class="path">`;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(mon, i), p = plan(d), dn = lessonDone(d), state = dn ? 'done' : d === k ? 'today' : d < k ? 'missed' : 'next';
-    const st = dn ? '완료' : d === k ? '오늘' : d < k ? '놓침 · 지금 하기' : '예정';
-    h += `<li><button class="node ${state}" data-act="openDay" data-k="${d}"><span class="dot">${dn ? ICON.check : DOW[dowOf(d)]}</span><span class="nb"><b>${esc(p.type)}</b><span>${esc(p.topic)}</span></span><span class="state">${st}</span></button></li>`;
+    const dd = addDays(mon, i), p = plan(dd), us = qw && p.kind !== 'mock' ? p.qs.map((q: any) => unitOf(q.qk)).filter(Boolean) as Unit[] : [];
+    if (us.length) {
+      // 퀴즈 길: 그날의 질문마다 퀴즈 세 번과 실전 답하기 한 번
+      const tot = us.length * 4, got = us.reduce((t, u) => t + Math.min(3, d.u[u.qk] || 0) + (sp(u.qk) ? 1 : 0), 0), dn = got >= tot, state = dn ? 'done' : dd === k ? 'today' : dd < k ? 'missed' : 'next';
+      const st = dn ? '완료' : dd === k ? `오늘 · ${got}/${tot}` : dd < k ? (got ? `남음 · ${got}/${tot}` : '남음 · 지금 풀기') : got ? `${got}/${tot}` : '예정';
+      h += `<li><button class="node ${state}" data-act="pathDay" data-k="${dd}"><span class="dot">${dn ? ICON.check : DOW[dowOf(dd)]}</span><span class="nb"><b>${esc(p.type)}</b><span>${esc(p.topic)}</span></span><span class="state">${st}</span></button></li>`;
+      continue;
+    }
+    const dn = lessonDone(dd), state = dn ? 'done' : dd === k ? 'today' : dd < k ? 'missed' : 'next';
+    const st = dn ? '완료' : dd === k ? '오늘' : dd < k ? '놓침 · 지금 하기' : '예정';
+    h += `<li><button class="node ${state}" data-act="openDay" data-k="${dd}"><span class="dot">${dn ? ICON.check : DOW[dowOf(dd)]}</span><span class="nb"><b>${esc(p.type)}</b><span>${esc(p.topic)}</span></span><span class="state">${st}</span></button></li>`;
   }
-  return h + `</ol>${ui.weekOff ? '<p class="row centerrow"><button class="link" data-act="week" data-d="0">이번 주로 돌아가기</button></p>' : ''}</section>`;
+  return h + `</ol>${qw ? '<p class="hint">퀴즈 길에서는 그날 질문마다 퀴즈 세 번과 실전 답하기 한 번을 셉니다. 일요일 모의고사는 두 학습법이 같습니다.</p>' : ''}${ui.weekOff ? '<p class="row centerrow"><button class="link" data-act="week" data-d="0">이번 주로 돌아가기</button></p>' : ''}</section>`;
+}
+/* ---------- 학습법 고르기 ---------- */
+const METHODS: any = { make: ['만드는 길', '하루 35분 레슨'], quiz: ['퀴즈 길', '5분 퀴즈 여러 번'] };
+function methodInfo() {
+  return `<div class="minfo" id="minfo"><dl class="mcomp">
+  <div><dt>만드는 길</dt><dd><b>답을 만드는 순서를 배웁니다.</b> 하루에 레슨 1개, 약 35분. ① 뼈대 → ② 한글 키워드 → ③ 짧게 → ④ 길게 → ⑤ 잇기를 배우고, 실전 2문제에 내 이야기로 답합니다. 앉아서 집중할 수 있는 날에 맞습니다. 퀴즈는 레슨 전에 문장을 익히는 데 곁들입니다.</dd></div>
+  <div><dt>퀴즈 길</dt><dd><b>풀면서 문장을 입에 붙입니다.</b> 한 번에 5분, 하루 2~8회. 설명 없이 바로 풀고, 질문마다 뜻 익히기 → 잇고 붙이기 → 말하기 → 실전 답하기로 올라갑니다. 틀린 문장은 날짜를 띄워 다시 나옵니다. 이동 중이거나 틈이 짧은 날에 맞습니다. 레슨은 하고 싶은 날에만 엽니다.</dd></div></dl>
+  <p class="hint">두 길은 같은 질문과 같은 문장을 쓰므로, 날마다 바꿔 가며 해도 진도와 기록이 이어집니다. AL은 문단으로 길게 말해야 받는 등급이라, 퀴즈 길에서도 질문마다 마지막 <b>실전 답하기</b>는 건너뛰지 마세요.</p></div>`;
+}
+/** 학습법 스위치. 홈에서는 비교를 접어 두고, 분석 탭에서는 펼쳐 보입니다. */
+function methodSwitch(where: string) {
+  const m = method(), open = where !== 'home' || !!ui.methodInfo;
+  return `<section class="methodbar" aria-label="학습법 고르기"><div class="mhead"><h2 id="mh-${where}">학습법</h2>${where === 'home' ? `<button type="button" class="link" data-act="methodInfo" aria-expanded="${open}">두 학습법 비교</button>` : ''}</div>
+  <div class="mseg" role="radiogroup" aria-labelledby="mh-${where}">${['make', 'quiz'].map(x => `<button type="button" role="radio" aria-checked="${m === x}" class="${m === x ? 'on' : ''}" data-act="setMethod" data-m="${x}"><b>${METHODS[x][0]}</b><span>${METHODS[x][1]}</span></button>`).join('')}</div>
+  ${open ? methodInfo() : ''}</section>`;
 }
 function vHome() {
   const k = today(), pl = plan(k), done = lessonDone(k), r = ui.resume[k], steps = pl.kind === 'mock' ? null : lessonSteps(pl), n = steps ? steps.length : 2, at = steps && r ? resumeAt(pl, steps, r) : 0;
@@ -955,9 +993,16 @@ function vHome() {
   const nextRound = addDays(START, ((pl.round || 0) + 1) * 56);
   const cta = pl.kind === 'mock' ? (done ? '완료 · 한 번 더 보기' : '미니 모의고사 시작') : done ? '완료 · 다시 하기' : r && at > 0 ? `이어서 하기 · ${at + 1}/${n}` : '오늘 레슨 시작';
   const mins = pl.kind === 'mock' ? '약 8분' : pl.kind === 'diag' ? '약 10분' : '약 35분';
-  return `<section class="hero"><div class="hero-top">${ring(p, done)}<div class="plan"><p class="eyebrow">${dateLabel(k)}</p><h1>${esc(pl.type)}</h1><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div></div><button class="btn primary big" data-act="openDay" data-k="${k}">${cta}</button><p class="hint centertext">${mins} · ${where}</p></section>
-  ${quizCard()}
+  const qw = quizWay();
+  // 퀴즈 길: 퀴즈가 큰 카드, 레슨은 아래에 작은 카드로(골라서 합니다). 만드는 길: 레슨이 큰 카드, 퀴즈는 아래에.
+  const lessonCard = qw
+    ? `<section class="hero slim lessoncard" aria-label="${pl.kind === 'mock' ? '오늘 모의고사' : '오늘 레슨'}"><div class="plan"><p class="eyebrow">${pl.kind === 'mock' ? '일요일 미니 모의고사' : '만드는 길 레슨 · 하고 싶은 날에'} · ${mins}</p><p class="cardtitle">${esc(pl.type)}</p><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div><button class="btn big" data-act="openDay" data-k="${k}">${cta}</button></section>`
+    : `<section class="hero"><div class="hero-top">${ring(p, done)}<div class="plan"><p class="eyebrow">${dateLabel(k)}</p><h1>${esc(pl.type)}</h1><p class="sub"><b>${esc(pl.topic)}</b> · ${esc(pl.skill)}</p></div></div><button class="btn primary big" data-act="openDay" data-k="${k}">${cta}</button><p class="hint centertext">${mins} · ${where}</p></section>`;
+  return `${methodSwitch('home')}
+  ${qw ? quizCard(true) : lessonCard}
+  ${qw ? '' : quizCard()}
   ${weekPath(k)}
+  ${qw ? lessonCard : ''}
   <section class="hero slim"><div class="plan"><p class="eyebrow">표현 복습 · 외운 표현 ${knownCount()}</p><p class="cardtitle">뜻을 보고 영어로 말하기</p></div><button class="btn big" data-act="startReview">표현 6개 복습하기</button></section>
   <details class="course"><summary>8주 과정 보기${pl.C ? ` · 지금 사이클 ${pl.C}/8` : ''}</summary><ol>${TOPICS.map((T: any, i: number) => `<li class="${pl.C === i + 1 ? 'cur' : ''}"><b>${esc(T.ko)}</b><span>돌발 ${esc(T.a.ko)}, ${esc(T.b.ko)} · 롤플레이 ${esc(T.rp.ko)}</span></li>`).join('')}</ol><p class="hint coursenote">8주를 마치면 같은 질문이 새 문형과 새 표현으로 바뀌어 다시 나옵니다. ${pl.round ? `지금은 변형 ${pl.round}회차이고, ` : ''}다음 회차는 ${dateLabel(nextRound)}에 시작합니다. 답변 탭에서 미리 볼 수 있습니다.</p></details>`;
 }
@@ -1074,6 +1119,7 @@ function stepView(P: any, st: any): { body: string; foot: string } {
       const q = st.q, show = !st.test || seeQ(P.show[q.qk]), nx = P.steps[P.i + 1];
       return {
         body: `<p class="eyebrow">${esc(q.label)}${q.role ? ' ' + esc(q.role) : ''} · ${FRAMES[q.frame].ko}</p><h1 class="ptitle">${st.again ? '연습한 질문, 이번엔 내가 답해요' : st.test ? '실제 시험처럼 질문을 들어 보세요' : '질문을 들어 보세요'}</h1>
+        ${st.real ? '<p class="lead2">퀴즈로 익힌 문장을 이어서, 처음부터 끝까지 답해 보세요. 답변 뼈대는 다음 화면에 보입니다.</p>' : ''}
         ${st.again ? '<p class="lead2">배우기와 연습에서 본 질문이에요. 이번엔 추천 답변을 덮어 두고, ②~⑤를 거쳐 내 키워드로 답해요. 추천 답변은 점검에서 내 답과 비교합니다. 시험처럼 질문을 다시 들어 보세요.</p>' : st.n === 2 ? '<p class="lead2">이번엔 처음 듣는 질문이에요. 같은 순서로 답해요.</p>' : ''}
         ${canSpeak() ? `<button class="playbig" data-act="pPlayQ" aria-label="질문 듣기">${ICON.play}</button><p class="hint centertext" data-playhint>${P.heard && P.heard[q.qk] ? '눌러서 다시 듣기' : '눌러서 질문 듣기'}</p>${paceLine()}` : ''}
         ${show ? `<p class="en q-en">${esc(q.text)}</p>${noSoundNote(P.show[q.qk])}` : ''}${soundNote()}
@@ -1257,12 +1303,13 @@ function stepView(P: any, st: any): { body: string; foot: string } {
       const last = list[list.length - 1], missed = last && last.self ? last.self.items.find((k: string) => !last.self.checks[k]) : null;
       const extras = P.kind === 'lesson' ? plan(P.date).qs.filter((q: any) => !P.att[q.qk]) : [];
       return {
-        body: `<div class="center lead"><div class="donering">${ICON.check}</div><h1 class="ptitle">${P.kind === 'single' ? '답변을 저장했습니다' : P.kind === 'diag' ? '진단 레슨 완료' : '오늘 레슨 완료'}</h1><p class="sub">${esc(P.topic)}</p></div>
+        body: `<div class="center lead"><div class="donering">${ICON.check}</div><h1 class="ptitle">${P.from === 'quiz' ? '실전 답하기 완료' : P.kind === 'single' ? '답변을 저장했습니다' : P.kind === 'diag' ? '진단 레슨 완료' : '오늘 레슨 완료'}</h1><p class="sub">${esc(P.topic)}</p></div>
         <div class="tiles"><div><b>${words}</b><span>말한 단어</span></div><div><b>${fmt(P.doneSecs || 0)}</b><span>걸린 시간</span></div><div><b>${of ? got + '/' + of : '-'}</b><span>자가 점검</span></div><div><b>${streak()}일</b><span>연속 학습</span></div></div>
+        ${P.from === 'quiz' && quizWay() ? (() => { const d = QZ(), n = dayCount(d), g = dayGoal(d); return `<p class="${n === g ? 'goalmet' : 'hint centertext'}">${n === g ? '오늘 목표를 채웠어요' : `오늘 한 것 ${n}회 · 목표 ${g}회`}</p>`; })() : ''}
         ${missed ? `<p class="retry"><b>다음에 의식할 것</b>${CHECKS[missed]}</p>` : list.length ? '<p class="progress"><b>점검 결과</b>모든 항목을 채웠습니다.</p>' : ''}
         ${P.kind === 'lesson' && !P.steps.some((x: any) => x.t === 'thrice') ? (ui.thriceNow ? `<p class="progress"><b>${mno(3)}같은 답 세 번 말하기</b>다음 레슨부터 들어갑니다.</p>` : `<section class="nextstep"><p><b>${mno(3)}같은 답 세 번 말하기</b>는 ${dateLabel(WEEK3)}부터 매일 레슨에 들어갑니다. 1번과 2번이 익숙해졌다면 지금부터 넣을 수 있습니다.</p><button class="btn sm" data-act="thriceNow2">다음 레슨부터 넣기</button></section>`) : ''}
         ${extras.length ? `<h2>더 연습하기</h2><div class="recs">${extras.map((q: any) => `<button class="rec-row" data-act="pExtra" data-qk="${q.qk}"><span class="d">${esc(q.label)}</span><span class="b"><b>${FRAMES[q.frame].ko}</b><span class="en">${esc(q.text)}</span></span><span class="state">답하기</span></button>`).join('')}</div>` : ''}`,
-        foot: `<button class="btn primary" data-act="pHome">${P.kind === 'single' ? '돌아가기' : '홈으로'}</button>`,
+        foot: P.from === 'quiz' ? `<button class="btn side" data-act="pHome">${ui.qpath ? '학습 길로' : '홈으로'}</button><button class="btn primary" data-act="pNextStep">다음으로</button>` : `<button class="btn primary" data-act="pHome">${P.kind === 'single' ? '돌아가기' : '홈으로'}</button>`,
       };
     }
     case 'card': {
@@ -1284,6 +1331,7 @@ function vPlayer() {
   const P = ui.player, st = P.steps[P.i], n = P.steps.length, r = stepView(P, st);
   // 실전 2문제: 화면 맨 위 작은 글에 몇 번째 문제인지 붙입니다.
   if (st.n) r.body = r.body.replace('<p class="eyebrow">', `<p class="eyebrow"><b class="silno">실전 ${st.n}/2</b> · `);
+  else if (P.from === 'quiz' && st.t !== 'done') r.body = r.body.replace('<p class="eyebrow">', '<p class="eyebrow"><b class="silno">실전 답하기</b> · ');
   const stages = P.kind === 'lesson' && st.stage !== undefined ? `<div class="stagebar" aria-label="레슨 단계">${['배우기', '연습', '실전'].map((s, i) => `<span class="${i === st.stage ? 'on' : i < st.stage ? 'past' : ''}">${s}</span>`).join('')}</div>` : '';
   return `<div class="player"><div class="pbar"><button class="x" data-act="pClose" aria-label="닫기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="레슨 진행" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${P.i + 1}" aria-valuetext="${n}단계 중 ${P.i + 1}단계"><i style="width:${(n > 1 ? P.i / (n - 1) : 1) * 100}%"></i></div><span class="pcount">${P.i + 1}/${n}</span></div>
   <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="레슨 내용">${stages}${r.body}</div><div class="pfoot">${r.foot}</div></div>`;
@@ -1295,40 +1343,73 @@ function vPlayer() {
  */
 const qzToday = (d: QuizDoc) => d.days[today()] || [0, 0, 0];
 const qzDue = (d: QuizDoc) => dueOf(d.rv, today());
-const stageDots = (n: number, cur = -1) => `<span class="sdots" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : i === cur ? 'cur' : ''}"></i>`).join('')}</span>`;
-function goalRing(n: number, goal: number) {
+/** 단계 점 셋(퀴즈 세 번). sp: 퀴즈 길에서 넷째 점(실전 답하기)을 붙입니다. 0 아직, 1 끝냄 */
+const stageDots = (n: number, cur = -1, sp = -1) => `<span class="sdots" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : i === cur ? 'cur' : ''}"></i>`).join('')}${sp < 0 ? '' : `<i class="sp ${sp ? 'on' : cur === SPEAK_STAGE ? 'cur' : ''}"></i>`}</span>`;
+function goalRing(n: number, goal: number, lg = false) {
   const C = 2 * Math.PI * 17, p = Math.max(0, Math.min(1, n / goal));
-  return `<svg class="ring gring" viewBox="0 0 44 44" role="img" aria-label="오늘 퀴즈 ${n}회, 목표 ${goal}회"><circle cx="22" cy="22" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="22" cy="22" r="17" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${Math.min(n, goal)}/${goal}</text></svg>`;
+  return `<svg class="ring gring${lg ? ' lg' : ''}" viewBox="0 0 44 44" role="img" aria-label="오늘 ${quizWay() ? '한 것' : '퀴즈'} ${n}회, 목표 ${goal}회"><circle cx="22" cy="22" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="22" cy="22" r="17" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${Math.min(n, goal)}/${goal}</text></svg>`;
 }
-/** 홈의 퀴즈 카드: 다음에 풀 퀴즈, 오늘 목표, 연속 학습 */
-function quizCard() {
-  const d = QZ(), nx = nextUp(d.u, today()), n = qzToday(d)[0], due = qzDue(d).length, met = n >= d.goal, u = nx ? unitOf(nx.qk) : null;
-  const sub = u && nx ? `${nx.today ? '오늘 레슨의 문장' : '학습 길'} · ${nx.stage + 1}단계 ${STAGE_NAMES[nx.stage]}` : due ? '틀린 문장을 다시 풀어요' : '학습 길에서 다시 풀 단계를 골라 보세요';
-  const act = u ? 'qzStart' : due ? 'qzReview' : 'pathOpen', label = u ? (met ? '한 번 더 풀기' : n ? '이어서 풀기' : '퀴즈 시작') : due ? `틀린 문장 복습 · ${due}개` : '학습 길 보기';
-  return `<section class="hero slim quizcard" aria-label="5분 퀴즈"><div class="qchead"><div class="plan"><p class="eyebrow">5분 퀴즈 · 레슨 전에 문장 익히기</p><p class="cardtitle">${u ? esc(unitName(u)) : '모든 단계를 끝냈어요'}</p><p class="sub">${sub}${u && nx ? stageDots(nx.stage, nx.stage) : ''}</p></div>${goalRing(n, d.goal)}</div>
+/** 카드 제목으로 쓰는 단계 이름: 가운뎃점 뒤에서만 줄이 바뀌게 해, 한 낱말만 다음 줄로 떨어지지 않게 합니다. */
+const unitTitle = (u: Unit) => { const P = unitName(u).split(' · '); return P.map((x, i) => `<span class="useg">${esc(x)}${i < P.length - 1 ? ' ·' : ''}</span>`).join(' '); };
+/** 홈의 퀴즈 카드: 다음에 풀 퀴즈, 오늘 목표, 연속 학습. main: 퀴즈 길에서는 홈의 큰 카드가 됩니다. */
+function quizCard(main = false) {
+  const d = QZ(), nx = nextOf(d), n = dayCount(d), goal = dayGoal(d), due = qzDue(d).length, met = n >= goal, u = nx ? unitOf(nx.qk) : null, sp = !!nx && nx.stage >= SPEAK_STAGE;
+  const where = nx && nx.today ? (main ? '오늘의 질문' : '오늘 레슨의 문장') : '학습 길';
+  const sub = u && nx ? (sp ? `${where} · 실전 답하기` : `${where} · ${nx.stage + 1}단계 ${STAGE_NAMES[nx.stage]}`) : due ? '틀린 문장을 다시 풀어요' : '학습 길에서 다시 풀 단계를 골라 보세요';
+  const act = u ? 'qzStart' : due ? 'qzReview' : 'pathOpen', label = u ? (sp ? '실전 답하기' : met ? '한 번 더 풀기' : n ? '이어서 풀기' : '퀴즈 시작') : due ? `틀린 문장 복습 · ${due}개` : '학습 길 보기';
+  const dots = u && nx ? stageDots(Math.min(3, nx.stage), nx.stage, main ? (spokeFn()(u.qk) ? 1 : 0) : -1) : '';
+  const meta = `<p class="qcmeta"><span>연속 <b>${streak()}</b>일</span><span>${met ? '오늘 목표 달성' : `오늘 목표 ${goal}회`}</span>${due ? `<span>복습 <b>${due}</b>개</span>` : ''}<button class="link" data-act="pathOpen">학습 길 보기</button></p>`;
+  if (main) return `<section class="hero quizcard main" aria-label="퀴즈 길"><div class="hero-top">${goalRing(n, goal, true)}<div class="plan"><p class="eyebrow">${dateLabel(today())} · 퀴즈 길</p><h1>${u ? unitTitle(u) : '모든 단계를 끝냈어요'}</h1><p class="sub">${sub}${dots}</p></div></div>
+  <button class="btn primary big" data-act="${act}">${label}</button>
+  ${meta}</section>`;
+  return `<section class="hero slim quizcard" aria-label="5분 퀴즈"><div class="qchead"><div class="plan"><p class="eyebrow">5분 퀴즈 · 레슨 전에 문장 익히기</p><p class="cardtitle">${u ? unitTitle(u) : '모든 단계를 끝냈어요'}</p><p class="sub">${sub}${dots}</p></div>${goalRing(n, goal)}</div>
   <button class="btn big${met ? '' : ' primary'}" data-act="${act}">${label}</button>
-  <p class="qcmeta"><span>연속 <b>${streak()}</b>일</span><span>${met ? '오늘 목표 달성' : `오늘 목표 ${d.goal}회`}</span>${due ? `<span>복습 <b>${due}</b>개</span>` : ''}<button class="link" data-act="pathOpen">학습 길 보기</button></p></section>`;
+  ${meta}</section>`;
 }
 const askLine = (qk: string) => { const T = thinkOf(qk); return T ? T.ask.join(', ') : ''; };
-function unitRow(u: Unit, d: QuizDoc, nextQk: string, todayQs: Set<string>) {
-  const st = Math.min(3, d.u[u.qk] || 0), isNext = nextQk === u.qk, open = ui.pathUnit === u.qk;
-  const tag = st >= 3 ? '완료' : isNext ? '다음' : todayQs.has(u.qk) ? '오늘 레슨' : '';
-  return `<li><button class="node ${st >= 3 ? 'done' : isNext ? 'today' : 'next'}" data-act="pathUnit" data-qk="${u.qk}" aria-expanded="${open}"><span class="dot">${st >= 3 ? ICON.check : `${st}/3`}</span><span class="nb"><b>${esc(unitName(u))}</b><span>${esc(askLine(u.qk) || u.label)}</span></span><span class="state">${tag}</span></button>
-  ${open ? `<div class="stagepick" role="group" aria-label="${esc(unitName(u))} 퀴즈 고르기">${STAGE_NAMES.map((nm, i) => `<button class="btn${i === Math.min(2, st) ? ' primary' : ''}" data-act="qzUnit" data-qk="${u.qk}" data-s="${i}"><b>${i + 1}단계 ${nm}${i < st ? ' · 끝냄' : ''}</b><span>${STAGE_HINT[i]}</span></button>`).join('')}</div>` : ''}</li>`;
+function unitRow(u: Unit, d: QuizDoc, nextQk: string, todayQs: Set<string>, sp: (qk: string) => boolean, qw: boolean) {
+  const st = Math.min(3, d.u[u.qk] || 0), said = sp(u.qk), isNext = nextQk === u.qk, open = ui.pathUnit === u.qk;
+  // 퀴즈 길에서는 실전 답하기까지 해야 그 질문이 끝납니다.
+  const done = qw ? st >= 3 && said : st >= 3, prim = qw && done ? -1 : qw && st >= 3 ? 3 : Math.min(2, st);
+  const tag = done ? '완료' : isNext ? '다음' : qw && st >= 3 ? '실전 남음' : todayQs.has(u.qk) ? (qw ? '오늘' : '오늘 레슨') : '';
+  return `<li><button class="node ${done ? 'done' : isNext ? 'today' : 'next'}" data-act="pathUnit" data-qk="${u.qk}" aria-expanded="${open}"><span class="dot">${done ? ICON.check : qw ? `${st + (said ? 1 : 0)}/4` : `${st}/3`}</span><span class="nb"><b>${esc(unitName(u))}</b><span>${esc(askLine(u.qk) || u.label)}</span></span><span class="state">${tag}</span></button>
+  ${open ? `<div class="stagepick" role="group" aria-label="${esc(unitName(u))} 퀴즈 고르기">${STAGE_NAMES.map((nm, i) => `<button class="btn${i === prim ? ' primary' : ''}" data-act="qzUnit" data-qk="${u.qk}" data-s="${i}"><b>${i + 1}단계 ${nm}${i < st ? ' · 끝냄' : ''}</b><span>${STAGE_HINT[i]}</span></button>`).join('')}<button class="btn${prim === 3 ? ' primary' : ''}" data-act="qzSpeak" data-qk="${u.qk}"><b>실전 답하기${said ? ' · 끝냄' : ''}</b><span>질문을 듣고 처음부터 끝까지 답합니다. 기록에 남아요</span></button></div>` : ''}</li>`;
 }
-/** 학습 길: 질문 하나가 단계 하나, 단계마다 퀴즈 세 번 */
+/** 이번 주에 한 번에 맞힌 문제 수(날마다 막대 하나). 남과 겨루지 않고 지난주의 나와 견줍니다. */
+function weekBars(d: QuizDoc) {
+  const k = today(), W = weekOf(d.days, k), L = weekOf(d.days, addDays(k, -7)), sum = W.reduce((t, x) => t + x.right, 0), last = L.reduce((t, x) => t + x.right, 0), max = Math.max(1, ...W.map(x => x.right));
+  return `<section class="weekbars" aria-label="이번 주에 한 번에 맞힌 문제"><h2><span>이번 주 맞힌 문제 <b>${sum}</b>개</span><span class="hint">지난주 ${last}개</span></h2>
+  <ol class="bars7">${W.map(x => `<li class="${x.right ? 'has' : ''}${x.k === k ? ' today' : ''}"><span class="v">${x.k > k ? '' : x.right}</span><i aria-hidden="true" style="height:${Math.round(3 + 41 * x.right / max)}px"></i><span class="d">${DOW[dowOf(x.k)]}<span class="sr">요일${x.k === k ? ', 오늘' : ''}</span></span></li>`).join('')}</ol></section>`;
+}
+/** 학습 길: 질문 하나가 단계 하나, 단계마다 퀴즈 세 번(퀴즈 길에서는 실전 답하기까지) */
 function vPath() {
-  const d = QZ(), U = units(), k = today(), nx = nextUp(d.u, k), n = qzToday(d)[0], due = qzDue(d).length, todayQs = new Set<string>(plan(k).qs.map((q: any) => q.qk));
+  const d = QZ(), U = units(), k = today(), qw = quizWay(), sp = spokeFn(), nx = nextOf(d), n = dayCount(d), goal = dayGoal(d), due = qzDue(d).length, todayQs = new Set<string>(plan(k).qs.map((q: any) => q.qk));
   const secs = Array.from(new Set(U.map(u => u.sec))), cur = nx ? (unitOf(nx.qk) as Unit).sec : -1, openSec = typeof ui.pathSec === 'number' ? ui.pathSec : cur;
-  let h = `<section class="plan pathpage"><button class="link backlink" data-act="pathClose">← 홈으로</button><p class="eyebrow">5분 퀴즈 · 학습 길</p><h1>단계를 하나씩 끝내요</h1><p class="sub">질문 하나가 단계 하나예요. 단계마다 퀴즈를 세 번 풉니다: ${STAGE_NAMES.join(' → ')}.</p></section>
-  <div class="tiles qstats"><div><b>${streak()}일</b><span>연속 학습</span></div><div><b>${n}회</b><span>오늘 퀴즈 · 목표 ${d.goal}회</span></div><div><b>${stagesDone(d.u)}/${U.length * 3}</b><span>끝낸 퀴즈</span></div><div><b>${due}</b><span>복습할 문장</span></div></div>
-  <div class="goalrow"><span id="goalh">하루 목표</span><div class="chips" role="radiogroup" aria-labelledby="goalh">${[1, 2, 3].map(g => `<button type="button" role="radio" aria-checked="${d.goal === g}" class="${d.goal === g ? 'on' : ''}" data-act="qzGoal" data-n="${g}">퀴즈 ${g}회</button>`).join('')}</div></div>
+  const per = qw ? 4 : 3, got = (u: Unit) => Math.min(3, d.u[u.qk] || 0) + (qw && sp(u.qk) ? 1 : 0);
+  let h = `<section class="plan pathpage"><button class="link backlink" data-act="pathClose">← 홈으로</button><p class="eyebrow">${qw ? '퀴즈 길' : '5분 퀴즈'} · 학습 길</p><h1>단계를 하나씩 끝내요</h1><p class="sub">${qw ? `질문 하나가 단계 하나예요. 단계마다 퀴즈 세 번(${STAGE_NAMES.join(' → ')})을 풀고, 실전 답하기로 끝냅니다.` : `질문 하나가 단계 하나예요. 단계마다 퀴즈를 세 번 풉니다: ${STAGE_NAMES.join(' → ')}.`}</p></section>
+  <div class="tiles qstats"><div><b>${streak()}일</b><span>연속 학습</span></div><div><b>${n}회</b><span>${qw ? '오늘 한 것' : '오늘 퀴즈'} · 목표 ${goal}회</span></div><div><b>${qw ? stepsDone(d.u, sp) : stagesDone(d.u)}/${U.length * per}</b><span>${qw ? '끝낸 퀴즈와 실전' : '끝낸 퀴즈'}</span></div><div><b>${due}</b><span>복습할 문장</span></div></div>
+  <div class="goalrow"><span id="goalh">하루 목표</span><div class="chips" role="radiogroup" aria-labelledby="goalh">${(qw ? GOALS_Q : GOALS).map(g => `<button type="button" role="radio" aria-checked="${goal === g}" class="${goal === g ? 'on' : ''}" data-act="qzGoal" data-n="${g}">${qw ? `${g}회 · 약 ${g * 5}분` : `퀴즈 ${g}회`}</button>`).join('')}</div></div>
+  ${qw ? '<p class="hint">퀴즈와 실전 답하기를 합쳐 셉니다. 질문 하나를 끝내는 데 4회가 들고, 하루 8회면 8주 과정과 같은 속도입니다.</p>' : ''}
+  ${weekBars(d)}
   ${due ? `<button class="btn big" data-act="qzReview">틀린 문장 복습 · ${due}개</button><p class="hint centertext">틀린 문장은 다음 날, 맞히면 3일, 7일, 14일 뒤에 다시 나옵니다. 퀴즈를 풀 때도 앞에 세 개까지 섞여 나와요.</p>` : ''}`;
   secs.forEach(sec => {
-    const list = U.filter(u => u.sec === sec), done = list.reduce((t, u) => t + Math.min(3, d.u[u.qk] || 0), 0), open = sec === openSec;
-    h += `<section class="qsec${open ? ' open' : ''}"><h2><button class="qsechead" data-act="pathSec" data-s="${sec}" aria-expanded="${open}"><span>${esc(secName(sec))}</span><span class="qsecn">${done}/${list.length * 3}</span></button></h2>${open ? `<ol class="path qpath">${list.map(u => unitRow(u, d, nx ? nx.qk : '', todayQs)).join('')}</ol>` : ''}</section>`;
+    const list = U.filter(u => u.sec === sec), done = list.reduce((t, u) => t + got(u), 0), open = sec === openSec;
+    h += `<section class="qsec${open ? ' open' : ''}"><h2><button class="qsechead" data-act="pathSec" data-s="${sec}" aria-expanded="${open}"><span>${esc(secName(sec))}</span><span class="qsecn">${done}/${list.length * per}</span></button></h2>${open ? `<ol class="path qpath">${list.map(u => unitRow(u, d, nx ? nx.qk : '', todayQs, sp, qw)).join('')}</ol>` : ''}</section>`;
   });
   return h;
+}
+/**
+ * 실전 답하기: 퀴즈로 익힌 질문을 시험처럼 듣고 처음부터 끝까지 답합니다(질문 듣기 → 말하기 → 점검).
+ * 답은 기록 탭에 남고, 퀴즈 길에서는 이것까지 해야 그 질문이 끝납니다. 레슨을 한 것으로 치지는 않습니다.
+ */
+function startSpeak(qk: string) {
+  const u = unitOf(qk); if (!u) return;
+  const pl = plan(u.k), q0 = pl.qs.find((x: any) => x.qk === qk);
+  if (!q0) { toast('이 질문을 찾지 못했어요.'); return; }
+  const q = { ...q0, label: pl.topic, role: '' };   // 레슨에서 쓰는 'Q1 예시' 대신 주제를 적습니다.
+  hush(); stopMic(); ui.quiz = null;
+  ui.player = { kind: 'single', from: 'quiz', date: null, type: pl.type, topic: pl.topic, skill: '', group: pl.group, phase: phaseOf(Math.max(1, plan(today()).N)), steps: [{ t: 'listen', q, test: true, real: true }, { t: 'speak', q }, { t: 'check', q }, { t: 'done' }], i: 0, att: {}, memo: {}, en: {}, ex: {}, bd: {}, th: {}, sub: {}, show: {}, elapsed: 0, t0: Date.now() };
+  enterStep(true);
 }
 /** 퀴즈 시작. mode: unit 단계 하나의 퀴즈, review 틀린 문장만 */
 function startQuiz(qk: string | null, stage: number, mode: 'unit' | 'review') {
@@ -1414,26 +1495,28 @@ function qzSettle(ok: boolean, credit = ok) {
   Q.checked = { ok, had };
 }
 function qzFinish() {
-  const Q = ui.quiz, d = QZ(), k = today(); let grad = 0;
+  const Q = ui.quiz, d = QZ(), k = today(), streak0 = streak(), u0 = { ...d.u }; let grad = 0;
   Q.wrong.forEach((id: string) => rvWrong(d.rv, id, k));
   Q.right.forEach((id: string) => { if (Q.wrong.indexOf(id) < 0 && d.rv[id]) { rvRight(d.rv, id, k); if (!d.rv[id]) grad++; } });
   if (Q.mode === 'unit' && Q.qk) d.u[Q.qk] = Math.max(d.u[Q.qk] || 0, Math.min(3, Q.stage + 1));
   const day = d.days[k] || [0, 0, 0];
   d.days[k] = [day[0] + 1, day[1] + Q.first, day[2] + Q.total];
   saveQuiz(d);
-  Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1000), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN: day[0] + 1, goal: d.goal, goalNow: day[0] < d.goal && day[0] + 1 >= d.goal, next: nextUp(d.u, k) };
+  const dayN = dayCount(d), goal = dayGoal(d);
+  Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1000), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN, goal, goalNow: dayN - 1 < goal && dayN >= goal, next: nextOf(d), marks: milestones({ streak0, streak1: streak(), u0, u1: d.u, qk: Q.mode === 'unit' ? Q.qk : null }) };
   hush(); stopMic(); render(true); scrollTop();
   const pb = $('#pbody'); if (pb) pb.focus({ preventScroll: true });
 }
 function vQuizDone(Q: any) {
-  const F = Q.fin, u = Q.qk ? unitOf(Q.qk) : null, st = u ? Math.min(3, QZ().u[u.qk] || 0) : 0, k = today(), toLesson = F.dayN >= F.goal && !lessonDone(k) && plan(k).kind !== 'mock';
-  const nextBtn = F.next ? `<button class="btn${toLesson ? '' : ' primary'}" data-act="qzStart">다음 퀴즈</button>` : '';
+  const F = Q.fin, u = Q.qk ? unitOf(Q.qk) : null, st = u ? Math.min(3, QZ().u[u.qk] || 0) : 0, k = today(), qw = quizWay(), toLesson = !qw && F.dayN >= F.goal && !lessonDone(k) && plan(k).kind !== 'mock';
+  const sp = !!F.next && F.next.stage >= SPEAK_STAGE, marks: string[] = F.marks || [];
+  const nextBtn = F.next ? `<button class="btn${toLesson ? '' : ' primary'}" data-act="qzStart">${sp ? '실전 답하기' : '다음 퀴즈'}</button>` : '';
   return `<div class="player quiz"><div class="pbar"><button class="x" data-act="qzHome" aria-label="닫기">${ICON.x}</button><div class="ptrack" role="progressbar" aria-label="퀴즈 진행" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="모두 풀었습니다"><i style="width:100%"></i></div><span class="pcount">끝</span></div>
   <div class="pbody" id="pbody" tabindex="0" role="region" aria-label="퀴즈 결과"><div class="center lead"><div class="donering good">${ICON.check}</div><h1 class="ptitle">${Q.mode === 'review' ? '복습 완료' : '퀴즈 완료'}</h1>${u ? `<p class="sub">${esc(unitName(u))} · ${st}/3단계 ${stageDots(st)}</p>` : ''}</div>
-  <div class="tiles"><div><b>${F.acc}%</b><span>한 번에 맞힌 비율</span></div><div><b>${fmt(F.secs)}</b><span>걸린 시간</span></div><div><b>${F.streak}일</b><span>연속 학습</span></div><div><b>${F.dayN}회</b><span>오늘 퀴즈 · 목표 ${F.goal}회</span></div></div>
-  ${F.goalNow ? '<p class="goalmet">오늘 목표를 채웠어요</p>' : ''}
+  <div class="tiles"><div><b>${F.acc}%</b><span>한 번에 맞힌 비율</span></div><div><b>${fmt(F.secs)}</b><span>걸린 시간</span></div><div><b>${F.streak}일</b><span>연속 학습</span></div><div><b>${F.dayN}회</b><span>${qw ? '오늘 한 것' : '오늘 퀴즈'} · 목표 ${F.goal}회</span></div></div>
+  ${F.goalNow ? '<p class="goalmet">오늘 목표를 채웠어요</p>' : ''}${marks.map(m => `<p class="goalmet mark">${esc(m)}</p>`).join('')}
   <p class="hint centertext">${F.wrongN ? `틀린 문장 ${F.wrongN}개는 내일 다시 나와요. 맞히면 3일, 7일, 14일 뒤에 한 번씩 더 확인합니다.` : '틀린 문장 없이 끝냈어요.'}${F.gradN ? ` 복습을 마친 문장 ${F.gradN}개.` : ''}</p>
-  ${toLesson ? '<p class="hint centertext">문장이 입에 붙었을 때 오늘 레슨에서 길게 말해 보세요.</p>' : ''}</div>
+  ${toLesson ? '<p class="hint centertext">문장이 입에 붙었을 때 오늘 레슨에서 길게 말해 보세요.</p>' : ''}${sp && F.next.qk === Q.qk ? '<p class="hint centertext">이 질문의 퀴즈 세 번을 모두 끝냈어요. 이제 질문을 듣고 처음부터 끝까지 답해 보세요.</p>' : ''}</div>
   <div class="pfoot"><button class="btn side" data-act="qzHome">홈으로</button>${nextBtn}${toLesson ? `<button class="btn primary" data-act="qzLesson">오늘 레슨 하기</button>` : ''}</div></div>`;
 }
 function vQuiz() {
@@ -1598,6 +1681,7 @@ function vWeak() {
         + (open ? `<ol class="fixes">${s.ex.slice(-3).reverse().map((x: any) => `<li><span class="hint">${md(x.date)}</span>${x.q ? `<p class="en why">${esc(x.q)}</p>` : ''}${x.before ? `<p class="en before">${esc(x.before)}</p>` : ''}${x.after ? `<p class="en after">${esc(x.after)}</p>` : ''}${x.why ? `<p class="why">${esc(x.why)}</p>` : ''}</li>`).join('') || '<li><p class="why">모의고사에서 나온 유형이라 문장 예시는 없습니다.</p></li>'}</ol>` : '');
     }).join('') + '</div>';
   }
+  h += methodSwitch('weak');
   h += `<h2>현재 수준</h2><p class="row"><label class="sr" for="level">현재 수준</label><select id="level" class="levelpick">${LV.map(l => `<option ${l === (profile().level || 'IM2') ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="hint">실제 시험 성적이 나오면 바꿔 두세요. 위쪽 등급 표시에 쓰입니다.</span></p>`;
   if (caps.sample) {
     const m = ui.memo !== null ? ui.memo : memo();
@@ -1844,8 +1928,9 @@ const A: any = {
   libPractice(b: any) { const pl = withRound(plan(b.dataset.k), +b.dataset.r || 0), q = pl.qs.find((x: any) => x.qk === b.dataset.qk); if (q) startSingle(q, { typeKo: pl.type, topicKo: pl.topic, group: pl.group }); },
   // 홈
   // 5분 퀴즈
-  qzStart() { const d = QZ(), nx = nextUp(d.u, today()); if (nx) startQuiz(nx.qk, nx.stage, 'unit'); else if (qzDue(d).length) startQuiz(null, 0, 'review'); else { ui.quiz = null; ui.qpath = true; render(true); scrollTop(); } },
+  qzStart() { const d = QZ(), nx = nextOf(d); if (nx && nx.stage >= SPEAK_STAGE) startSpeak(nx.qk); else if (nx) startQuiz(nx.qk, nx.stage, 'unit'); else if (qzDue(d).length) startQuiz(null, 0, 'review'); else { ui.quiz = null; ui.qpath = true; render(true); scrollTop(); } },
   qzUnit(b: any) { startQuiz(b.dataset.qk, +b.dataset.s || 0, 'unit'); },
+  qzSpeak(b: any) { startSpeak(b.dataset.qk); },
   qzReview() { startQuiz(null, 0, 'review'); },
   qzTile(b: any) { const Q = ui.quiz; if (!Q || Q.checked) return; const i = +b.dataset.i; if (Q.st.sel.indexOf(i) < 0) Q.st.sel.push(i); qzPaint(Q.st.sel.length < Q.prep.tiles.length ? '.qzbank button.qtile' : '#qzcheck'); },
   qzUntile(b: any) { const Q = ui.quiz; if (!Q || Q.checked) return; const k = +b.dataset.k; Q.st.sel.splice(k, 1); qzPaint(Q.st.sel.length ? `.qzline .qtile:nth-child(${Math.min(k + 1, Q.st.sel.length)})` : '.qzbank button.qtile'); },
@@ -1897,9 +1982,24 @@ const A: any = {
   qzClose() { const Q = ui.quiz; if (!Q) return; if (Q.i === 0 && !Q.checked || ui.confirm === 'qzquit') { ui.confirm = null; A.qzHome(); return; } ui.confirm = 'qzquit'; setTimeout(() => { if (ui.confirm === 'qzquit') ui.confirm = null; }, 4000); toast('한 번 더 누르면 그만둡니다. 이번 퀴즈는 기록되지 않아요.'); },
   qzHome() { hush(); stopMic(); ui.quiz = null; render(true); scrollTop(); },
   qzLesson() { hush(); stopMic(); ui.quiz = null; ui.qpath = false; startLesson(today()); },
-  qzGoal(b: any) { const d = QZ(), n = +b.dataset.n; if (n >= 1 && n <= 3 && n !== d.goal) { d.goal = n; saveQuiz(d); } render(true); const f = $(`[data-act="qzGoal"][data-n="${n}"]`); if (f) f.focus({ preventScroll: true }); },
+  qzGoal(b: any) { const d = QZ(), n = +b.dataset.n; if (quizWay()) { if (GOALS_Q.indexOf(n) >= 0 && n !== d.goalQ) { d.goalQ = n; saveQuiz(d); } } else if (GOALS.indexOf(n) >= 0 && n !== d.goal) { d.goal = n; saveQuiz(d); } render(true); const f = $(`[data-act="qzGoal"][data-n="${n}"]`); if (f) f.focus({ preventScroll: true }); },
   pathOpen() { ui.qpath = true; ui.pathSec = null; ui.pathUnit = null; if (ui.tab !== 'today') go('today'); else render(true); scrollTop(); },
   pathClose() { ui.qpath = false; render(true); scrollTop(); },
+  /** 주간 경로의 하루를 누르면 학습 길에서 그날의 질문을 펼칩니다(퀴즈 길). */
+  pathDay(b: any) {
+    const d = QZ(), sp = spokeFn(), us = plan(b.dataset.k).qs.map((q: any) => unitOf(q.qk)).filter(Boolean) as Unit[], u = us.find(x => (d.u[x.qk] || 0) < 3 || !sp(x.qk)) || us[0];
+    if (!u) return;
+    ui.qpath = true; ui.pathSec = u.sec; ui.pathUnit = u.qk; render(true);
+    const f: any = $(`[data-act="pathUnit"][data-qk="${u.qk}"]`); if (f) { f.focus({ preventScroll: true }); if (f.scrollIntoView) f.scrollIntoView({ block: 'center' }); } else scrollTop();
+  },
+  setMethod(b: any) {
+    const m = b.dataset.m === 'quiz' ? 'quiz' : 'make';
+    if (m !== method()) { put('meta', 'profile', { ...profile(), method: m, at: Date.now() }); toast(m === 'quiz' ? '퀴즈 길로 바꿨어요. 홈의 큰 버튼이 퀴즈가 되고, 레슨은 아래에 남아 있어요.' : '만드는 길로 바꿨어요. 홈의 큰 버튼이 오늘 레슨이 되고, 퀴즈는 아래에 남아 있어요.'); }
+    render(true); const f = $(`[data-act="setMethod"][data-m="${m}"]`); if (f) f.focus({ preventScroll: true });
+  },
+  methodInfo() { ui.methodInfo = !ui.methodInfo; render(true); const f = $('[data-act="methodInfo"]'); if (f) f.focus({ preventScroll: true }); },
+  /** 실전 답하기를 끝낸 뒤: 다음 걸음으로 */
+  pNextStep() { closePlayer(); A.qzStart(); },
   pathSec(b: any) { const s = +b.dataset.s, cur = b.getAttribute('aria-expanded') === 'true'; ui.pathSec = cur ? -9 : s; render(true); const f = $(`[data-act="pathSec"][data-s="${s}"]`); if (f) f.focus({ preventScroll: true }); },
   pathUnit(b: any) { const qk = b.dataset.qk; ui.pathUnit = ui.pathUnit === qk ? null : qk; render(true); const f = $(`[data-act="pathUnit"][data-qk="${qk}"]`); if (f) f.focus({ preventScroll: true }); },
   openDay(b: any) { startLesson(b.dataset.k); },
@@ -2154,7 +2254,7 @@ const A: any = {
     const memo = planMemo(P, q), en = k2eFresh(P, q), X = P.ex && P.ex[q.qk], exLines = exDoneLines(q, X);
     const B = P.bd && P.bd[q.qk] ? bdState(P, q) : null, Lk = B ? linked(q, B) : null, nS = FRAMES[q.frame].steps.length;
     const build = Lk && Lk.text ? { short: Array.from({ length: nS }, (_, i) => okEn(bShort(B, i)) ? bShort(B, i) : ''), long: Array.from({ length: nS }, (_, i) => slotLong(q, B, i)), joins: Array.from({ length: nS }, (_, i) => { const r = Lk.rows.find(x => x.i === i); return r ? r.j : ''; }), text: Lk.text.slice(0, 6000) } : null;
-    put('attempts', id, { id, qk: q.qk, round: rOf(q), memo: memo.some(Boolean) ? memo : null, en: en.some(Boolean) ? en : null, ex: exLines.some(Boolean) ? { kw: str(X.kw, MEMO_MAX), lines: exLines } : null, build, links: P.kind === 'diag' ? null : pairFor(P.date), qText: q.text, qLabel: q.label, frame: q.frame, typeKo: P.type, topicKo: P.topic, group: P.group, date: today(), lessonDate: P.date, at: Date.now(), answer: text.slice(0, 6000), spoken: !!ui.spoken[q.qk], secs, words, target, fb: null,
+    put('attempts', id, { id, qk: q.qk, round: rOf(q), memo: memo.some(Boolean) ? memo : null, en: en.some(Boolean) ? en : null, ex: exLines.some(Boolean) ? { kw: str(X.kw, MEMO_MAX), lines: exLines } : null, build, links: P.kind === 'diag' ? null : pairFor(P.date), qText: q.text, qLabel: q.label, frame: q.frame, typeKo: P.type, topicKo: P.topic, group: P.group, date: today(), lessonDate: P.date, ...(P.from === 'quiz' ? { via: 'quiz' } : {}), at: Date.now(), answer: text.slice(0, 6000), spoken: !!ui.spoken[q.qk], secs, words, target, fb: null,
       self: { items: checkItems(q.frame), checks: { connect: connectorsIn(text).length >= 3, length: words >= target }, done: false } });
     P.att[q.qk] = id;
     delete ui.drafts[q.qk]; delete ui.t0[q.qk]; saveCache(ui.drafts);
@@ -2389,6 +2489,14 @@ view.addEventListener('keydown', (e: any) => {
   if (caps.sample && HANGUL.test(t.value)) { kConvert(t.id); return; }
   const all = Array.from(view.querySelectorAll('[data-bshort], input[data-gb], input[data-gfree]')) as any[], nx = all[all.indexOf(t) + 1];
   if (nx) nx.focus(); else { t.blur(); const d = $('#bsum') || $('#gnow'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+});
+// 학습법 스위치: 화살표 키로도 옆의 것을 고릅니다.
+view.addEventListener('keydown', (e: any) => {
+  const t = e.target;
+  if (!t || !t.closest || !/^Arrow(Left|Right|Up|Down)$/.test(e.key) || t.getAttribute('role') !== 'radio') return;
+  const g = t.closest('.mseg'); if (!g) return;
+  const all = Array.from(g.querySelectorAll('[role="radio"]')) as any[], nx = all[(all.indexOf(t) + (/(Right|Down)$/.test(e.key) ? 1 : all.length - 1)) % all.length];
+  if (nx && nx !== t) { e.preventDefault(); nx.click(); }
 });
 // 홈 탭을 다시 누르면 학습 길에서 홈으로 돌아갑니다.
 $('#tabs').addEventListener('click', (e: any) => { const a = e.target.closest('a'); if (a && a.dataset.tab === 'today' && ui.tab === 'today' && ui.qpath) { ui.qpath = false; render(true); scrollTop(); } });
