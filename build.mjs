@@ -1,5 +1,6 @@
 // 빌드: TypeScript 묶기 → dist/site(호스팅용 폴더), dist/opic-al-note.html(파일 하나짜리)
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 
 mkdirSync('dist/site', { recursive: true });
@@ -34,6 +35,10 @@ ${shell}<script src="app.js"></script>
 </html>
 `);
 for (const f of readdirSync('public')) copyFileSync('public/' + f, 'dist/site/' + f);
+// 파일 내용이 바뀐 빌드에서만 버전이 바뀌고, 그때만 폰이 새로 받습니다.
+const ver = createHash('sha256');
+for (const f of readdirSync('dist/site').sort()) ver.update(readFileSync('dist/site/' + f));
+writeFileSync('dist/site/sw.js', readFileSync('public/sw.js', 'utf8').replace("'__VER__'", `'${ver.digest('hex').slice(0, 12)}'`));
 
 // 2) 파일 하나짜리: 이 파일만 있으면 어디서든 열림
 writeFileSync('dist/opic-al-note.html', `<!DOCTYPE html>

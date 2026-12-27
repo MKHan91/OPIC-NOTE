@@ -2028,7 +2028,14 @@ function render(force?: boolean) {
   syncPlaying();
   tick();
 }
+let fresh = false; // 새 버전을 받아 두었음
 function tick() {
+  // 레슨·퀴즈·모의고사·입력 도중에는 기다렸다가, 하던 것이 없는 홈 화면에서만 새 버전으로 다시 엽니다.
+  if (fresh && ui.tab === 'today' && !ui.quiz && !ui.player && !ui.mock && !ui.qpath && !ui.sheet) {
+    fresh = false; saveCache();
+    try { sessionStorage.setItem('opic-al-note-fresh', '1'); } catch (e) { /* 무시 */ }
+    location.reload(); return;
+  }
   const d = today();
   if (d !== lastDay) { lastDay = d; render(); return; }
   const c = $('#clock');
@@ -2816,8 +2823,15 @@ function start(d: any) {
     render();
   });
   setInterval(tick, 1000);
-  // 호스팅된 사이트에서는 오프라인에서도 열리도록 캐시합니다.
-  if (!inClaude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  try { if (sessionStorage.getItem('opic-al-note-fresh')) { sessionStorage.removeItem('opic-al-note-fresh'); toast('앱을 새 버전으로 바꿨어요. 기록은 그대로예요.'); } } catch (e) { /* 무시 */ }
+  // 호스팅된 사이트(폰 홈 화면 앱): 저장해 둔 파일로 열고, 열 때(브라우저가 함)와 앱으로 돌아올 때마다 새 버전을 확인합니다.
+  if (!inClaude && 'serviceWorker' in navigator && location.protocol === 'https:') {
+    const sw = navigator.serviceWorker; let had = !!sw.controller; // 처음 설치할 때는 갈아탈 옛 버전이 없습니다.
+    sw.addEventListener('controllerchange', () => { fresh = had; had = true; });
+    sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+    // 기록이 이 기기에만 있으므로, 저장 공간이 모자랄 때 브라우저가 지우지 않게 부탁합니다.
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) try { hot.snapshot(() => ({ tab: ui.tab, drafts: ui.drafts, spoken: ui.spoken, storyMode: ui.storyMode, hist: ui.hist, mock: ui.mock, mockOpen: ui.mockOpen, player: ui.player })); } catch (e) { /* 무시 */ }

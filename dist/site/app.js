@@ -6190,10 +6190,10 @@ ${t.k}`;
         }
         finish(claudeIssue(e, text, true));
       };
-      const give = (i, fresh) => {
+      const give = (i, fresh2) => {
         given = Math.max(given, i + 1);
         const line = { text, id: tag + i };
-        if (i && !fresh && g > 0) line.gapBeforeMs = g;
+        if (i && !fresh2 && g > 0) line.gapBeforeMs = g;
         let call;
         try {
           call = i === 0 || !canAdd ? t.speak([line], opts) : t.add([line], opts);
@@ -8572,9 +8572,9 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     const known = knownMap(), todayKeys = /* @__PURE__ */ new Set();
     plan(today()).qs.forEach((q) => expressionsOf(q.qk, rOf(q)).forEach(([en]) => todayKeys.add(en.toLowerCase())));
     const R = curRound(), all = exprPool(R).map((x) => ({ ...x, ex: exampleFor(x.en, R) }));
-    const fresh = all.filter((x) => !known[x.k]).sort((a, b) => (todayKeys.has(b.k) ? 1 : 0) - (todayKeys.has(a.k) ? 1 : 0));
+    const fresh2 = all.filter((x) => !known[x.k]).sort((a, b) => (todayKeys.has(b.k) ? 1 : 0) - (todayKeys.has(a.k) ? 1 : 0));
     const old = all.filter((x) => known[x.k]).sort((a, b) => known[a.k] - known[b.k]);
-    return [...fresh, ...old].slice(0, n);
+    return [...fresh2, ...old].slice(0, n);
   }
   function startReview() {
     const cards = reviewPick(6);
@@ -8670,14 +8670,14 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
       }
       case "short": {
         const q = st.q, SP2 = stepsOf(q), A4 = APPROACH[q.frame], B = bdState(P, q), memo2 = planMemo(P, q), SH = shortsOf(q.qk), n = SP2.length, x = Math.max(0, exNo(P, q));
-        const K = P.en && P.en[q.qk], fresh = k2eFresh(P, q), busy = ui.busy === "k2e:" + q.qk;
+        const K = P.en && P.en[q.qk], fresh2 = k2eFresh(P, q), busy = ui.busy === "k2e:" + q.qk;
         const ai = !caps.sample ? "" : busy ? `<p class="row"><span class="status">한글 키워드를 ${OPUS_KO}으로 옮기는 중입니다. 깊게 생각하느라 <span class="nb">10초에서 1분쯤</span> 걸립니다.</span><button class="btn sm" data-act="stopAi">중지</button></p>` : `<p class="row"><button class="btn sm" data-act="k2e">${K ? "AI로 다시 바꿔 보기" : "AI로 짧게 바꿔 보기"}</button><span class="hint">${K ? K.by ? `${esc(K.by)}이 옮긴 문장이에요. ` : `이 문장은 ${OPUS_KO}이 옮겼는지 확인되지 않아요. ` : ""}내가 쓴 한글을 바탕으로 ${OPUS_KO}이 AL답게 옮깁니다. 빈 칸, 한글이 있는 칸, AI 문장을 그대로 둔 칸에 넣고, 내가 영어로 쓴 칸은 그대로 둬요. Claude 사용량을 더 씁니다.</span></p>`;
         return {
           body: `<p class="eyebrow">AL 답변 만드는 길 · ${typeKo(q)} · ${esc(A4.tense)}</p><h1 class="ptitle">칸마다 영어로 짧게 한 문장</h1>${bdots(2)}
         <p class="lead2">한글 키워드를 보고 쉬운 영어 한 문장을 먼저 소리 내어 말한 뒤 적으세요. 주어와 동사부터, 열 단어 안팎이면 됩니다. 뼈대 시작 말의 <b class="jn">진한 잇는 말</b>은 빼고 쓰세요. ⑤에서 붙입니다. ${KO_HOW(true)}</p>
         ${K && K.tip ? `<p class="k2etip"><b>옮기는 요령</b>${esc(K.tip)}</p>` : ""}
         <ol class="planner shortin">${SP2.map((s, i) => {
-            const v = str(B.sh[i], 160), line = fresh[i];
+            const v = str(B.sh[i], 160), line = fresh2[i];
             return `<li class="s${i}"><label for="bs${i}"><b>${esc(s.name)}</b><span class="kmemo">${memo2[i] ? esc(memo2[i]) : `<i>비워 둔 칸</i> · ${esc(s.ask)}`}</span></label>${!memo2[i] && s.ex[x] ? `<p class="exko1">예: ${esc(s.ex[x])}</p>` : ""}
           ${kinpHtml(q.qk, "bs" + i, v, `<textarea id="bs${i}" rows="1" class="en fitta" lang="en" data-bshort="${q.qk}" data-i="${i}" maxlength="160" autocomplete="off" autocapitalize="sentences" spellcheck="true" ${kAttrs(v, `bsf${i}`, `bsw${i}`, i === n - 1 ? "done" : "next")}>${esc(v)}</textarea>`)}
           <p class="exe" id="bsf${i}">뼈대 시작 말: <span class="en">${starterHtml(q, i)}</span></p>
@@ -9589,7 +9589,18 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     syncPlaying();
     tick();
   }
+  var fresh = false;
   function tick() {
+    if (fresh && ui.tab === "today" && !ui.quiz && !ui.player && !ui.mock && !ui.qpath && !ui.sheet) {
+      fresh = false;
+      saveCache();
+      try {
+        sessionStorage.setItem("opic-al-note-fresh", "1");
+      } catch (e) {
+      }
+      location.reload();
+      return;
+    }
     const d = today();
     if (d !== lastDay) {
       lastDay = d;
@@ -11601,8 +11612,28 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
       render();
     });
     setInterval(tick, 1e3);
-    if (!inClaude && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {
-    });
+    try {
+      if (sessionStorage.getItem("opic-al-note-fresh")) {
+        sessionStorage.removeItem("opic-al-note-fresh");
+        toast("앱을 새 버전으로 바꿨어요. 기록은 그대로예요.");
+      }
+    } catch (e) {
+    }
+    if (!inClaude && "serviceWorker" in navigator && location.protocol === "https:") {
+      const sw = navigator.serviceWorker;
+      let had = !!sw.controller;
+      sw.addEventListener("controllerchange", () => {
+        fresh = had;
+        had = true;
+      });
+      sw.register("sw.js").then((r) => document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) r.update().catch(() => {
+        });
+      })).catch(() => {
+      });
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {
+      });
+    }
   }
   var hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) try {
