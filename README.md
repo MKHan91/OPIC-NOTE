@@ -324,6 +324,7 @@ AL을 받는 방법으로 알려진 것들을 웹에서 조사해, 근거가 확
 - 들은 문장만 폰에 저장되고, 앱이 새 버전이 되어도 남습니다. 저장된 문장은 인터넷이 없어도 들립니다.
 - 9주차부터 나오는 변형 문장은 아직 만들지 않아 기기 목소리로 읽습니다.
 - 만든 방법: `scripts/voice-texts.ts`가 문장을 날짜 순서로 뽑고 `scripts/voices.py`가 읽습니다. 1·2·5번은 [Kokoro-82M](https://github.com/hexgrad/kokoro)(Apache 2.0), 3·4번은 [Supertonic 3](https://github.com/supertone-inc/supertonic)(모델은 OpenRAIL-M)입니다. 모두 AI로 합성한 목소리입니다.
+- 만든 뒤에는 받아쓰기로 문장과 견줘 다르게 들리는 것을 다시 만듭니다. 부산처럼 사전이 잘못 읽는 말과 `read`, `close`처럼 뜻에 따라 소리가 다른 단어는 `scripts/voices.py`의 `SAY`와 `SPELL`에서 바로잡습니다.
 
 ### 질문 듣기 속도
 
