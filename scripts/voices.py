@@ -11,10 +11,10 @@ import numpy as np
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'site', 'audio')
 # 목소리: (엔진, 화자, 빠르기). 빠르기는 문장 사이 0.35초를 넣어 분당 165~173단어쯤 되게 맞춘 값
 VOICES = {'heart': ('kokoro', 'af_heart', .793), 'bella': ('kokoro', 'af_bella', .81), 'f3': ('super', 2, .88), 'f1': ('super', 0, .82), 'michael': ('kokoro', 'am_michael', .846)}
-# Kokoro의 발음 사전이 잘못 읽는 곳: 부산, ~하곤 했다(used to), 그리고 뜻에 따라 소리가 다른 단어(문장을 보고 고름)
-SAY = [(r'\bBusan\b', 'busˈɑn'), (r'\bused(?= to\b)', 'jˈust'), (r'\bclose(?= on weekdays)', 'klˈOz'), (r'\bread(?= the reviews\.| the bad reviews| all day)', 'ɹˈid'), (r'(?<=^We )separate', 'sˈɛpəɹˌAt')]
+# Kokoro의 발음 사전이 잘못 읽는 곳: 부산, 끝의 z가 빠지는 tours, ~하곤 했다(used to), 그리고 뜻에 따라 소리가 다른 단어(문장을 보고 고름)
+SAY = [(r'\bBusan\b', 'busˈɑn'), (r'\btours\b', 'tˈʊɹz'), (r'\bused(?= to\b)', 'jˈust'), (r'\bclose(?= on weekdays)', 'klˈOz'), (r'\bread(?= the reviews\.| the bad reviews| all day)', 'ɹˈid'), (r'(?<=^We )separate', 'sˈɛpəɹˌAt')]
 # Supertonic은 발음 기호를 받지 않아 같은 소리가 나는 철자로 바꿔 넣음(지난 일 read는 red, 동사 separate는 seppa rate)
-SPELL = [(r'\bBusan\b', 'Boosaan'), (r'\bclose(?= on weekdays)', 'cloze'), (r'\bread(?= the map| three books)', 'red'), (r'\bread\b', 'reed'), (r'(?<!a )\bseparate\b', 'seppa rate')]
+SPELL = [(r'\bBusan\b', 'Boosaan'), (r'\bcafe\b', 'café'), (r'\bclose(?= on weekdays)', 'cloze'), (r'\bread(?= the map| three books)', 'red'), (r'\bread\b', 'reed'), (r'(?<!a )\bseparate\b', 'seppa rate')]
 _m = {}
 def kokoro(models, text, who, speed):
     if 'k' not in _m:
