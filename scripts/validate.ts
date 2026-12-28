@@ -17,6 +17,7 @@ import { KO } from '../src/answers/ko';
 import { timeFrames, slipsIn, genericIn, audit, needOf, shiftsOf, shiftCheck, followOf, wpmOf, GENERIC, DRILLS, BASIS, AIMS, AIM_FIX, AIM_NAME, EXAM_NOTES, AROUND } from '../src/train';
 import { units, itemsOf, itemOf, pairsOf, buildSession, buildReview, prepEx, rngOf, chunksOf, wordsOf, norm, tileOk, speakScore, rvWrong, rvRight, dueOf, quizDoc, nextUp, nextStep, orderOf, stepsDone, stagesDone, weekOf, milestones, SPEAK_STAGE, GOALS_Q, secName, SHORT_KO, GAPS, type RvMap } from '../src/quiz';
 import { FIT, fitLines, koParts, normFit } from '../src/answers/fit';
+import { REC, partsOf, keyOf, clipsOf } from '../src/voice';
 
 const seen = new Map<string, any>();
 const add = (k: string) => plan(k).qs.forEach((q: any) => seen.set(q.qk, q));
@@ -420,4 +421,12 @@ if (process.argv.includes('--review')) {
   qSamples.forEach(s => console.log('· ' + s));
 }
 if (problems.length) { console.log('\n문제 ' + problems.length + '건\n' + problems.slice(0, 60).join('\n')); process.exit(1); }
+{
+  // 담아 둔 목소리: 문장 나누기, 곱은따옴표 맞추기, 열쇠 겹침, 녹음이 없으면 기기 목소리로 넘기기
+  const same = (a: any, b: any, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('목소리: ' + m + ' ' + JSON.stringify(a)); };
+  same(partsOf('I didn’t  know. "Really?" she said! used to'), ["I didn't know.", '"Really?"', 'she said!', 'used to'], '문장 나누기'); same(partsOf('한글만 …'), [], '영어 없는 글'); same(clipsOf('Nobody recorded this.'), null, '녹음 없는 문장');
+  const by: Record<string, string> = {}; let n = 0;
+  for (const u of units()) for (let r = 0; r < 4; r++) for (const s of [...partsOf(u.text), ...sentencesOf(u.qk, r).flatMap(partsOf), ...itemsOf(u.qk).s.concat(itemsOf(u.qk).j, ...itemsOf(u.qk).f).flatMap(x => partsOf(x.en))]) { const k = keyOf(s); if (by[k] && by[k] !== s) throw new Error('목소리: 열쇠가 겹침 ' + s + ' / ' + by[k]); if (!by[k]) { by[k] = s; n++; } }
+  same(new Set(REC.map(r => r.id)).size, 5, '목소리 다섯'); console.log(`담아 둔 목소리: 목소리 ${REC.length}개 · 문장 ${n}개의 열쇠가 겹치지 않음`);
+}
 console.log('검증 통과');

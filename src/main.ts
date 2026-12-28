@@ -1882,7 +1882,7 @@ function vWeak() {
     const V = voiceInfo(), cur = V.list.find(x => x.id === V.chosen), iss = soundIssue();
     h += `<h2>읽어 주는 목소리</h2>`;
     if (!canSpeak()) h += soundNote();
-    else h += `<p class="hint">${V.engine === 'claude' ? `지금은 Claude 목소리${cur ? `(${esc(cur.name)})` : ''}로 읽습니다.${sound.owned ? ` 화면 오른쪽 위 스피커 버튼이 ${sound.on ? '켜져' : '꺼져'} 있습니다.` : ''}` : `지금은 이 기기에 들어 있는 목소리${cur ? `(${esc(cur.name)})` : V.auto ? `(자동: ${esc(V.auto)})` : ''}로 읽습니다. 기기마다 자연스러움이 다릅니다.`}</p>${iss === 'off' ? soundNote() : ''}<p class="row"><button class="btn sm" data-act="voiceOpen">목소리 고르기</button></p>`;
+    else h += `<p class="hint">${V.engine === 'claude' ? `지금은 Claude 목소리${cur ? `(${esc(cur.name)})` : ''}로 읽습니다.${sound.owned ? ` 화면 오른쪽 위 스피커 버튼이 ${sound.on ? '켜져' : '꺼져'} 있습니다.` : ''}` : V.engine === 'rec' && !(cur && !cur.id.startsWith('rec:')) ? `지금은 앱에 담아 둔 목소리(${esc(cur ? cur.name : V.auto)})로 읽습니다. 다섯 목소리 가운데 고를 수 있습니다.` : `지금은 이 기기에 들어 있는 목소리${cur ? `(${esc(cur.name)})` : V.auto ? `(자동: ${esc(V.auto)})` : ''}로 읽습니다. 기기마다 자연스러움이 다릅니다.`}</p>${iss === 'off' ? soundNote() : ''}<p class="row"><button class="btn sm" data-act="voiceOpen">목소리 고르기</button></p>`;
   }
   return h + backupBlock();
 }
@@ -1970,25 +1970,26 @@ function levelsSheet() {
 
 /** 읽어 주는 목소리를 고르는 창 */
 function voiceSheet() {
-  const V = voiceInfo(), all = !!ui.voiceAll, LIMIT = 6;
+  const V = voiceInfo(), all = !!ui.voiceAll, LIMIT = V.engine === 'rec' ? V.list.filter(x => x.id.startsWith('rec:')).length : 6;
   const chosenAt = V.list.findIndex(x => x.id === V.chosen);
   // 고른 목소리가 접힌 부분에 있으면 펼쳐서 보여 줍니다.
-  const shown = all || V.list.length <= LIMIT + 1 || chosenAt >= LIMIT ? V.list : V.list.slice(0, LIMIT);
+  const shown = all || (V.engine !== 'rec' && V.list.length <= LIMIT + 1) || chosenAt >= LIMIT ? V.list : V.list.slice(0, LIMIT);
   const opt = (id: string, name: string, sub: string, tag: string) => `<button role="radio" aria-checked="${id === V.chosen}" class="${id === V.chosen ? 'on' : ''}" data-act="voiceSet" data-id="${esc(id)}"><b>${esc(name)}${tag === 'good' ? '<i class="vtag good">자연스러움</i>' : tag === 'robot' ? '<i class="vtag">기계음</i>' : ''}</b><span>${esc(sub)}</span></button>`;
   const intro = V.engine === 'claude'
     ? '지금은 <b>Claude 목소리</b>로 읽습니다. 아래에서 고르면 바로 들려 드립니다.'
+    : V.engine === 'rec' ? '앱에 담아 둔 <b>AI 목소리 다섯 개</b> 가운데 고르세요. 누르면 바로 들려 드립니다. 직접 쓴 문장처럼 미리 만들어 둘 수 없는 문장은 기기 목소리로 읽습니다.'
     : '지금은 <b>이 기기에 들어 있는 목소리</b>로 읽습니다. 목소리가 얼마나 자연스러운지는 기기에 어떤 목소리가 들어 있느냐에 달려 있습니다. 하나씩 눌러 들어 보고 가장 자연스러운 것을 고르세요.';
   return `<div class="backdrop" data-act="sheetClose"></div><div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"><h2 id="sheetTitle">읽어 주는 목소리</h2>
   <p class="sheetp">${intro}</p>
   <p class="sheetp">시험 진행자 Ava의 실제 음성은 시험 주관사의 것이라 이 앱에 넣을 수 없습니다. ${V.engine === 'claude' ? 'Ava는 미국 여성 목소리이니, 들어 보고 가장 비슷한 것을 고르세요.' : 'Ava가 미국 여성 목소리라서, <b>자동</b>은 미국 여성 목소리를 먼저 고릅니다.'}</p>
-  ${V.list.length ? `<div class="paceopts voiceopts" role="radiogroup" aria-label="읽어 주는 목소리">${opt('', '자동', V.engine === 'claude' ? '내 Claude 설정대로' : V.auto ? V.auto : '', '')}${shown.map(x => opt(x.id, x.name, [x.region, x.female ? '여성' : ''].filter(Boolean).join(' · '), x.tag)).join('')}</div>
-  ${shown.length < V.list.length ? `<p class="row"><button class="btn sm" data-act="voiceMore">목소리 ${V.list.length - shown.length}개 더 보기</button></p>` : ''}
+  ${V.list.length ? `<div class="paceopts voiceopts" role="radiogroup" aria-label="읽어 주는 목소리">${opt('', '자동', V.engine === 'claude' ? '내 Claude 설정대로' : V.auto ? V.auto : '', '')}${shown.map(x => opt(x.id, x.name, [x.region, x.female ? '여성' : x.id.startsWith('rec:') ? '남성' : ''].filter(Boolean).join(' · '), x.tag)).join('')}</div>
+  ${shown.length < V.list.length ? `<p class="row"><button class="btn sm" data-act="voiceMore">${V.engine === 'rec' ? '기기 ' : ''}목소리 ${V.list.length - shown.length}개 더 보기</button></p>` : ''}
   <p class="row"><button class="btn" data-act="voiceTry">이 목소리로 들어 보기</button></p>` : '<p class="hint">이 기기에서 영어 목소리를 찾지 못했습니다. 잠시 뒤 다시 열어 보세요.</p>'}
-  ${V.engine === 'claude' ? '' : `<details class="askhint" data-open="voicehelp" ${ui.open['voicehelp'] ? 'open' : ''}><summary>더 자연스러운 목소리를 쓰려면</summary><ul class="vhelp">
+  ${V.engine !== 'web' ? '' : `<details class="askhint" data-open="voicehelp" ${ui.open['voicehelp'] ? 'open' : ''}><summary>더 자연스러운 목소리를 쓰려면</summary><ul class="vhelp">
     <li><b>컴퓨터</b> 크롬에서 Claude로 이 앱을 열면 Claude 목소리로 읽습니다. 파일로 열 때는 Edge 브라우저의 Online (Natural) 목소리가 자연스럽습니다.</li>
     <li><b>안드로이드</b> 목소리 종류는 휴대폰이 정합니다. 휴대폰 설정에서 '글자 읽어주기'를 찾아 기본 엔진을 Google 음성 서비스로 바꾸고, 그 안에서 영어(미국) 음성을 고르세요. 메뉴 이름은 기종마다 조금 다릅니다.</li>
     <li><b>아이폰</b> 웹 화면에는 기본 목소리만 열려 있는 경우가 많아, 설정에서 고품질 음성을 내려받아도 여기 목록에 나오지 않을 수 있습니다.</li></ul></details>`}
-  <p class="hint">자연스러움 표시는 목소리 이름으로 어림한 것입니다. 고른 목소리는 이 기기에만 저장되고, 질문·추천 답변·따라 말하기에 모두 쓰입니다.</p>
+  <p class="hint">${V.engine === 'web' ? '자연스러움 표시는 목소리 이름으로 어림한 것입니다. ' : ''}고른 목소리는 이 기기에만 저장되고, 질문·추천 답변·따라 말하기에 모두 쓰입니다.</p>
   <button class="btn primary big" data-act="sheetClose">확인</button></div>`;
 }
 /** 질문 듣기 속도를 맞추는 창 */
@@ -1998,7 +1999,7 @@ function paceSheet() {
   <p class="sheetp">질문은 시험 진행자가 묻는 속도에 맞춰 읽습니다. 다만 실제 진행자의 속도는 공개된 수치가 없어서, 원어민이 또박또박 묻는 속도인 <b>분당 약 ${PACE_DEFAULT}단어</b>를 시험 속도로 잡았습니다. 시험장에서 들은 것과 다르게 느껴지면 아래에서 맞추세요.</p>
   <div class="paceopts" role="radiogroup" aria-label="질문 듣기 속도">${PACE_OPTIONS.map(w => `<button role="radio" aria-checked="${w === t}" class="${w === t ? 'on' : ''}" data-act="paceSet" data-w="${w}"><b>${PACE_NAMES[w]}</b><span>분당 ${w}단어</span></button>`).join('')}</div>
   <p class="row"><button class="btn${playing ? ' is-saying' : ''}" data-act="paceTry">${playing ? EQ + '재생 중 · 멈추기' : '이 속도로 들어 보기'}</button></p>
-  <p class="hint" id="paceinfo">기기와 목소리마다 읽는 빠르기가 달라서, 읽을 때마다 걸린 시간을 재서 배속을 맞춥니다. ${info.measured ? `이 기기의 목소리는 보통 배속에서 분당 약 ${info.base}단어를 읽습니다. 그래서 지금은 ${info.rate.toFixed(2)}배로 읽습니다.` : '이 기기에서는 아직 잰 적이 없어서 처음 한두 번은 조금 다를 수 있습니다. 들을수록 정확해집니다.'}</p>
+  <p class="hint" id="paceinfo">기기와 목소리마다 읽는 빠르기가 달라서, 읽을 때마다 걸린 시간을 재서 배속을 맞춥니다. ${info.measured ? `지금 목소리는 보통 배속에서 분당 약 ${info.base}단어를 읽습니다. 그래서 지금은 ${info.rate.toFixed(2)}배로 읽습니다.` : '이 기기에서는 아직 잰 적이 없어서 처음 한두 번은 조금 다를 수 있습니다. 들을수록 정확해집니다.'}</p>
   <p class="hint">이 속도는 질문, 추천 답변, 따라 말하기에 모두 쓰입니다. 따라 말하기의 "느리게"는 여기서 고른 속도의 0.8배입니다.</p>
   <button class="btn primary big" data-act="sheetClose">확인</button></div>`;
 }

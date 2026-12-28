@@ -6889,6 +6889,28 @@ ${t.k}`;
     return keep.sort((x, y) => x.a - y.a);
   }
 
+  // src/voice.ts
+  var REC = [
+    { id: "heart", name: "1번 Heart", female: true, wpm: 153 },
+    { id: "bella", name: "2번 Bella", female: true, wpm: 160 },
+    { id: "f3", name: "3번", female: true, wpm: 162 },
+    { id: "f1", name: "4번", female: true, wpm: 160 },
+    { id: "michael", name: "5번 Michael", female: false, wpm: 158 }
+  ];
+  var REC_GAP = 350;
+  var partsOf = (t) => (String(t).replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+["')]*|$)/g) || []).map((s) => s.trim()).filter((s) => /[a-z]/i.test(s));
+  var keyOf = (s) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(36);
+  };
+  var have = new Set(true ? "104avw5 104gts6 105272g 10983ab 10ha46t 10ns1f8 10wfl35 116v5lp 11oxrls 126ql9p 128kwe6 1299p7n 12bxo1w 12h2j59 12hekam 12ovm2k 12rt1lc 12uc5pk 1317y7h 13580n2 138uk3k 139d000 13a1hbs 13o60tt 13qoskt 13r58i5 13tz5dv 13zkveh 145tw7a 146dc6z 14a0okp 14fen2w 14hwplk 14qxsj8 14w4vx9 14x5qx2 1511e45 159ag8c 15a6aei 15cw8cx 15hwzt6 15kv9dg 15m4qxr 15p1j88 15tb8qi 15tysm5 15whiyu 15zvpx2 166mg7u 16809np 16lg7ui 16lmc8a 16rs7d1 16uhyf 16x92uf 16yer3q 16z74fl 170hfh2 176wg1 179vr8h 17e962g 17f1kq1 17hh0lp 17myh4s 17pris2 18275h0 1837lp2 188ugt4 189snz 18delah 18dhic5 18dx3o7 18i9d1c 18s5ygs 18uoci0 1916zrc 19ayq36 19di3kk 19hloq2 19i3zfs 19s46zn 19yf8wm 1a37tyv 1a9rtlt 1afdi32 1al44jv 1aseapl 1axjbq0 1b8q0ih 1ba8t90 1bwd8kh 1bym1ho 1c05uja 1c29akx 1c4xzo2 1cfwjvu 1cimk9z 1cmwr9z 1cxeti6 1d1y2lr 1d3zi2m 1d5lfs7 1d6n06p 1d9ga8h 1dd9k9w 1dn1ozb 1du10mh 1dxrkyy 1e09qmq 1e8kl3k 1ekt2x5 1es5u9u 1ewv1w5 1ewymzt 1fetcj3 1fi78od 1fm4baj 1fpxg8p 1futpic 1fxnq46 1g2hk9 1g3a9x6 1g56r8l 1giwqze 1gkjijd 1grxpdi 1gz13fb 1h513i9 1hnymbu 1hzxbra 1i4u0yg 1i7icj1 1i8frkc 1iqutv1 1izqs5y 1jczcwt 1jd1qzz 1jtx3h1 1jv1x3r 1ka46m8 1kcdgjg 1kdezg7 1ll4e0a 1lm7s4t 1m02hw4 1m0rixq 1m567w3 1mdmzyi 1mi1kq 1mp6mgt 1na06bs 1nc06pj 1nheq0j 1nhgijp 1o3n4zw 1o6i7bg 1o74wox 1o9ff3t 1obu1fl 1ogm2le 1ooc3xg 1ops9ct 1otb98 1ov1qrd 1p8bmla 1qggnhh 1qkfgmf 1qrzxa2 1qujfll 1qxaqq1 1r1a4z9 1r2v2gq 1r5wzxp 1rhoiwo 1rkif8m 1rnk938 1rr3uh7 1rzibhe 1s2tkox 1scj4i3 1soz7v1 1suzjd5 1t8yf6h 1ta0urz 1tbtx9m 1tn4zdf 1u2hgiz 1u2lra4 1u3evm1 1u7g6u0 1ub9npl 1v6mtx7 1v9me9j 1vatn4i 1vev058 1vq32rv 1vt9vmv 1w0xh65 1w1ja1b 1w2oaj2 1wj1eze 1wugjcd 1wyqbtx 1x848ph 1xdarhj 1xfufwq 1xl0h70 1xn1rza 1xskf8j 1xwsc7u 1xykbs6 1y26bbr 1y6ud6f 1ydbgmv 1yhr5yx 1yi9yrd 1zcd3q 2d747y 2e8r04 2hyy6i 2okh0e 3jeou2 3w8hic 436h1y 46i7kb 46zgwy 4apvp5 4e6ubh 4ed717 4g3vp4 4han47 4pxjgf 4w0n4p 4x5w26 51vdok 555r2e 569ila 5cfhbv 5q4jjg 5v0nxg 6lrbu8 70bs95 77k0dt 77xy3n 78i3i 7h9puy 7hvcfb 843abo 8l8zmi 8lamn4 8n33an 8qcp2l 9144ef 9f91sx 9u6tvx a0u6rf a25wzs a2mqfe a89ifv a8soa agxeqc ak12k aqscwv ariq6k avoh1e avr48q aylm3a bbnzfs bq6gl6 c05wqi c7cawq ca48x1 cb81x3 ccukik cf40qj cml8wx cnwee2 cyaquv d0cy2y d0n5qy d96ni9 dhu0iu dnj6bc dpc50v dpvk2z dud5i1 e6pdbs eh6w3j exnv7h ey6jm9 f2bfsm f2hpb9 fhmvjz fl4fnb fmzxl9 gdxhun ge1zpp gp71eq gugkf h5x9mf h63l37 h8cg6k hk9clg hmp3bp hqofu2 hveic8 hxt40k i6bnyo i8sid3 ifmue3 ikgh91 ivdqcx j74d8e jees58 jn9s66 jomwiz jqtfso ju8bw k6o941 kcaanl kh2ewc kn3w34 kog2ck ks4q84 ku1gee kv2y1x l1wl2n l44o42 l4nffr l9uspz ldzsq7 lf5u3u lmacc9 lsw4r7 lts311 luvb3n m2rq9g m4mjey mprtj2 mvwe7h mz8ep9 nee2un nfi655 noc6ct np43g npsivb ny2nk1 nyzsjm o1pi4n o7eqf oi1wmf ok98ws okviwo onk1i6 ooxenr ov2zeo p3h52e pdhnf4 pi17wd pkhmdd pkz37a q6e62d qj1ly2 qpn52q r3jo6y r6upn0 r7msuu rbgm6a rddaii reqt8o rpg5a0 ry9z5n s2tvsz sc3g92 sqlecv srdvym swgakz t1e80o t7way8 tc4txi tck3vn tga9i6 tiuc2x tjl4p3 tn3dan u2u2kl ucm1rj uq42ou v3o3ty v63kf3 vbptvi vej007 vg75mp vk9dq8 voamg9 vorbvx vtwtrm w102cg w11030 weusrm wfrspx wg07h4 wi3kuq wj7x7v wn637u wo7tpd woin9k wrrh8j wxw9n xm4jig xn1nn9 xz1fco y639m y771mj yohtnm yomy0t z154dm z2k8a4 za4p4f zepfqg".split(" ").filter(Boolean) : []);
+  var recReady = have.size > 0;
+  function clipsOf(text) {
+    const ks = partsOf(text).map(keyOf);
+    return ks.length && ks.every((k) => have.has(k)) ? ks : null;
+  }
+
   // src/platform.ts
   var inClaude = !!(window.claude && window.claude.use);
   var caps = { sample: void 0, tts: void 0, dict: void 0, db: void 0 };
@@ -6911,12 +6933,13 @@ ${t.k}`;
   };
   var sayToken = 0;
   var VOICE_KEY = "opic-al-note-voice";
-  var voicePref = { web: "", claude: "" };
+  var voicePref = { web: "", claude: "", rec: "" };
   try {
     const r = JSON.parse(localStorage.getItem(VOICE_KEY) || "null");
     if (r && typeof r === "object") {
       if (typeof r.web === "string") voicePref.web = r.web.slice(0, 200);
       if (typeof r.claude === "string") voicePref.claude = r.claude.slice(0, 40);
+      if (typeof r.rec === "string") voicePref.rec = r.rec.slice(0, 40);
     }
   } catch (e) {
   }
@@ -6964,6 +6987,8 @@ ${t.k}`;
     const mine = voicePref.web ? vs.find((x) => voiceId(x.v) === voicePref.web) : null;
     return (mine || vs[0]).v;
   }
+  var recOn = recReady && !inClaude && location.protocol === "https:";
+  var recVoice = () => recOn && voicePref.rec !== "off" ? REC.find((r) => r.id === voicePref.rec) || REC[0] : null;
   var REGION = { US: "미국", GB: "영국", AU: "호주", CA: "캐나다", IN: "인도", IE: "아일랜드", ZA: "남아공", NZ: "뉴질랜드", SG: "싱가포르", PH: "필리핀", NG: "나이지리아", HK: "홍콩" };
   var regionKo = (lang) => {
     const m = /^en[-_]([A-Za-z]{2})/.exec(lang || "");
@@ -6976,16 +7001,21 @@ ${t.k}`;
     if (caps.tts) return { engine: "claude", chosen: claudeVoices.indexOf(voicePref.claude) >= 0 ? voicePref.claude : "", auto: "", list: claudeVoices.map((n) => ({ id: n, name: n.charAt(0).toUpperCase() + n.slice(1), region: "", tag: "" })) };
     if (!("speechSynthesis" in window)) return { engine: "none", chosen: "", auto: "", list: [] };
     const vs = rankedVoices();
+    const webId = voicePref.web && vs.some((x) => voiceId(x.v) === voicePref.web) ? voicePref.web : "";
     return {
-      engine: "web",
-      chosen: voicePref.web && vs.some((x) => voiceId(x.v) === voicePref.web) ? voicePref.web : "",
-      auto: vs.length ? cleanVoiceName(vs[0].v.name) : "",
-      list: vs.map((x) => ({ id: voiceId(x.v), name: cleanVoiceName(x.v.name), region: regionKo(x.v.lang), tag: x.q >= 70 ? "good" : x.q < 0 ? "robot" : "", female: isFemale(x.v) }))
+      engine: recOn ? "rec" : "web",
+      chosen: !recOn || voicePref.rec === "off" ? webId : voicePref.rec && "rec:" + voicePref.rec,
+      auto: recOn ? REC[0].name : vs.length ? cleanVoiceName(vs[0].v.name) : "",
+      list: (recOn ? REC : []).map((r) => ({ id: "rec:" + r.id, name: r.name, region: "미국", tag: "", female: r.female })).concat(vs.map((x) => ({ id: voiceId(x.v), name: cleanVoiceName(x.v.name), region: regionKo(x.v.lang), tag: x.q >= 70 ? "good" : x.q < 0 ? "robot" : "", female: isFemale(x.v) })))
     };
   }
   function setVoice(id) {
     if (caps.tts) voicePref.claude = id;
-    else voicePref.web = id;
+    else if (recOn && (!id || id.startsWith("rec:"))) voicePref.rec = id.slice(4);
+    else {
+      voicePref.web = id;
+      if (recOn) voicePref.rec = "off";
+    }
     saveVoicePref();
   }
   var canSpeak = () => !ttsDenied && (!!caps.tts || "speechSynthesis" in window);
@@ -7059,12 +7089,20 @@ ${t.k}`;
     }
   };
   var claudeVoice = () => claudeVoices.indexOf(voicePref.claude) >= 0 ? voicePref.claude : "";
-  var voiceKey = () => {
-    if (caps.tts) return claudeVoice() ? "claude:" + claudeVoice() : "claude";
+  var webKey = () => {
     const v = webVoice();
     return "web:" + (v ? v.name : "default");
   };
-  var baseOfVoice = (key) => pace.base[key] ? pace.base[key].wpm : key.indexOf("claude") === 0 ? ASSUME.claude : ASSUME.web;
+  var voiceKey = () => {
+    if (caps.tts) return claudeVoice() ? "claude:" + claudeVoice() : "claude";
+    const r = recVoice();
+    return r ? "rec:" + r.id : webKey();
+  };
+  var recWpm = (key) => {
+    const r = REC.find((x) => "rec:" + x.id === key);
+    return r ? r.wpm : 0;
+  };
+  var baseOfVoice = (key) => recWpm(key) || (pace.base[key] ? pace.base[key].wpm : key.indexOf("claude") === 0 ? ASSUME.claude : ASSUME.web);
   function engineRate(key, mult) {
     const r = mult * pace.target / baseOfVoice(key);
     return key === "claude" ? Math.min(1.5, Math.max(0.7, r)) : Math.min(1.6, Math.max(0.6, r));
@@ -7106,7 +7144,7 @@ ${t.k}`;
   };
   function paceInfo() {
     const key = voiceKey(), b = pace.base[key];
-    return { measured: !!b, samples: b ? b.n : 0, base: Math.round(baseOfVoice(key)), rate: engineRate(key, 1), target: pace.target };
+    return { measured: !!b || recWpm(key) > 0, samples: b ? b.n : 0, base: Math.round(baseOfVoice(key)), rate: engineRate(key, 1), target: pace.target };
   }
   var sayFailListener = () => {
   };
@@ -7162,6 +7200,7 @@ ${t.k}`;
       return Promise.resolve(false);
     }
     const mine = ++sayToken;
+    stopClips();
     speech.text = text;
     setIssue("");
     const key = voiceKey(), rate = engineRate(key, mult);
@@ -7196,7 +7235,68 @@ ${t.k}`;
         if (mine === sayToken) setSpeech(false);
       });
     }
+    const rec = recVoice(), clips = rec && clipsOf(text);
+    return rec && clips ? sayClips(rec.id, clips, rate, mine).then((ok) => ok === null ? sayWeb(text, mult, mine) : ok) : sayWeb(text, mult, mine);
+  }
+  var SILENCE = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA";
+  var recAudio = null;
+  var endClip = () => {
+  };
+  function stopClips() {
+    if (recAudio && recAudio.getAttribute("src")) {
+      recAudio.pause();
+      recAudio.removeAttribute("src");
+      recAudio.load();
+    }
+    endClip();
+  }
+  var within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+  async function sayClips(id, keys, rate, mine) {
+    const a = recAudio || (recAudio = new Audio()), live2 = () => mine === sayToken;
+    let urls = [];
+    a.src = SILENCE;
+    a.play().catch(() => {
+    });
+    setSpeech(true, "starting");
+    try {
+      urls = (await within(Promise.all(keys.map((k) => fetch(`audio/${id}/${k}.mp3`).then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.blob();
+      }))), 6e3)).map((b) => URL.createObjectURL(b));
+      for (let i = 0; i < urls.length && live2(); i++) {
+        if (i) await new Promise((r) => setTimeout(r, REC_GAP / rate));
+        if (!live2()) break;
+        a.src = urls[i];
+        a.defaultPlaybackRate = a.playbackRate = rate;
+        await within(a.play(), 4e3);
+        if (!live2()) break;
+        setSpeech(true, "speaking");
+        await new Promise((ok, no) => {
+          endClip = ok;
+          a.onpause = a.onended = () => ok();
+          a.onerror = () => no(new Error("play"));
+        });
+        if (live2() && !a.ended) hush();
+      }
+      if (live2()) {
+        setSpeech(false);
+        stopClips();
+        return true;
+      }
+      setIssue("stopped");
+      return false;
+    } catch (e) {
+      if (live2()) return null;
+      setIssue("stopped");
+      return false;
+    } finally {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    }
+  }
+  function sayWeb(text, mult, mine) {
+    const key = webKey(), rate = engineRate(key, mult);
     if (!("speechSynthesis" in window)) {
+      setSpeech(false);
       setIssue("fail");
       sayFailed(text);
       return Promise.resolve(false);
@@ -7356,6 +7456,7 @@ ${t.k}`;
   }
   function hush() {
     sayToken++;
+    stopClips();
     setSpeech(false);
     try {
       if (caps.tts) Promise.resolve(caps.tts.stop()).catch(() => {
@@ -10516,7 +10617,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
       const V = voiceInfo(), cur = V.list.find((x) => x.id === V.chosen), iss = soundIssue();
       h += `<h2>읽어 주는 목소리</h2>`;
       if (!canSpeak()) h += soundNote();
-      else h += `<p class="hint">${V.engine === "claude" ? `지금은 Claude 목소리${cur ? `(${esc(cur.name)})` : ""}로 읽습니다.${sound.owned ? ` 화면 오른쪽 위 스피커 버튼이 ${sound.on ? "켜져" : "꺼져"} 있습니다.` : ""}` : `지금은 이 기기에 들어 있는 목소리${cur ? `(${esc(cur.name)})` : V.auto ? `(자동: ${esc(V.auto)})` : ""}로 읽습니다. 기기마다 자연스러움이 다릅니다.`}</p>${iss === "off" ? soundNote() : ""}<p class="row"><button class="btn sm" data-act="voiceOpen">목소리 고르기</button></p>`;
+      else h += `<p class="hint">${V.engine === "claude" ? `지금은 Claude 목소리${cur ? `(${esc(cur.name)})` : ""}로 읽습니다.${sound.owned ? ` 화면 오른쪽 위 스피커 버튼이 ${sound.on ? "켜져" : "꺼져"} 있습니다.` : ""}` : V.engine === "rec" && !(cur && !cur.id.startsWith("rec:")) ? `지금은 앱에 담아 둔 목소리(${esc(cur ? cur.name : V.auto)})로 읽습니다. 다섯 목소리 가운데 고를 수 있습니다.` : `지금은 이 기기에 들어 있는 목소리${cur ? `(${esc(cur.name)})` : V.auto ? `(자동: ${esc(V.auto)})` : ""}로 읽습니다. 기기마다 자연스러움이 다릅니다.`}</p>${iss === "off" ? soundNote() : ""}<p class="row"><button class="btn sm" data-act="voiceOpen">목소리 고르기</button></p>`;
     }
     return h + backupBlock();
   }
@@ -10619,22 +10720,22 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
   <button class="btn primary big" data-act="sheetClose">확인</button></div>`;
   }
   function voiceSheet() {
-    const V = voiceInfo(), all = !!ui.voiceAll, LIMIT = 6;
+    const V = voiceInfo(), all = !!ui.voiceAll, LIMIT = V.engine === "rec" ? V.list.filter((x) => x.id.startsWith("rec:")).length : 6;
     const chosenAt = V.list.findIndex((x) => x.id === V.chosen);
-    const shown = all || V.list.length <= LIMIT + 1 || chosenAt >= LIMIT ? V.list : V.list.slice(0, LIMIT);
+    const shown = all || V.engine !== "rec" && V.list.length <= LIMIT + 1 || chosenAt >= LIMIT ? V.list : V.list.slice(0, LIMIT);
     const opt = (id, name, sub, tag) => `<button role="radio" aria-checked="${id === V.chosen}" class="${id === V.chosen ? "on" : ""}" data-act="voiceSet" data-id="${esc(id)}"><b>${esc(name)}${tag === "good" ? '<i class="vtag good">자연스러움</i>' : tag === "robot" ? '<i class="vtag">기계음</i>' : ""}</b><span>${esc(sub)}</span></button>`;
-    const intro = V.engine === "claude" ? "지금은 <b>Claude 목소리</b>로 읽습니다. 아래에서 고르면 바로 들려 드립니다." : "지금은 <b>이 기기에 들어 있는 목소리</b>로 읽습니다. 목소리가 얼마나 자연스러운지는 기기에 어떤 목소리가 들어 있느냐에 달려 있습니다. 하나씩 눌러 들어 보고 가장 자연스러운 것을 고르세요.";
+    const intro = V.engine === "claude" ? "지금은 <b>Claude 목소리</b>로 읽습니다. 아래에서 고르면 바로 들려 드립니다." : V.engine === "rec" ? "앱에 담아 둔 <b>AI 목소리 다섯 개</b> 가운데 고르세요. 누르면 바로 들려 드립니다. 직접 쓴 문장처럼 미리 만들어 둘 수 없는 문장은 기기 목소리로 읽습니다." : "지금은 <b>이 기기에 들어 있는 목소리</b>로 읽습니다. 목소리가 얼마나 자연스러운지는 기기에 어떤 목소리가 들어 있느냐에 달려 있습니다. 하나씩 눌러 들어 보고 가장 자연스러운 것을 고르세요.";
     return `<div class="backdrop" data-act="sheetClose"></div><div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"><h2 id="sheetTitle">읽어 주는 목소리</h2>
   <p class="sheetp">${intro}</p>
   <p class="sheetp">시험 진행자 Ava의 실제 음성은 시험 주관사의 것이라 이 앱에 넣을 수 없습니다. ${V.engine === "claude" ? "Ava는 미국 여성 목소리이니, 들어 보고 가장 비슷한 것을 고르세요." : "Ava가 미국 여성 목소리라서, <b>자동</b>은 미국 여성 목소리를 먼저 고릅니다."}</p>
-  ${V.list.length ? `<div class="paceopts voiceopts" role="radiogroup" aria-label="읽어 주는 목소리">${opt("", "자동", V.engine === "claude" ? "내 Claude 설정대로" : V.auto ? V.auto : "", "")}${shown.map((x) => opt(x.id, x.name, [x.region, x.female ? "여성" : ""].filter(Boolean).join(" · "), x.tag)).join("")}</div>
-  ${shown.length < V.list.length ? `<p class="row"><button class="btn sm" data-act="voiceMore">목소리 ${V.list.length - shown.length}개 더 보기</button></p>` : ""}
+  ${V.list.length ? `<div class="paceopts voiceopts" role="radiogroup" aria-label="읽어 주는 목소리">${opt("", "자동", V.engine === "claude" ? "내 Claude 설정대로" : V.auto ? V.auto : "", "")}${shown.map((x) => opt(x.id, x.name, [x.region, x.female ? "여성" : x.id.startsWith("rec:") ? "남성" : ""].filter(Boolean).join(" · "), x.tag)).join("")}</div>
+  ${shown.length < V.list.length ? `<p class="row"><button class="btn sm" data-act="voiceMore">${V.engine === "rec" ? "기기 " : ""}목소리 ${V.list.length - shown.length}개 더 보기</button></p>` : ""}
   <p class="row"><button class="btn" data-act="voiceTry">이 목소리로 들어 보기</button></p>` : '<p class="hint">이 기기에서 영어 목소리를 찾지 못했습니다. 잠시 뒤 다시 열어 보세요.</p>'}
-  ${V.engine === "claude" ? "" : `<details class="askhint" data-open="voicehelp" ${ui.open["voicehelp"] ? "open" : ""}><summary>더 자연스러운 목소리를 쓰려면</summary><ul class="vhelp">
+  ${V.engine !== "web" ? "" : `<details class="askhint" data-open="voicehelp" ${ui.open["voicehelp"] ? "open" : ""}><summary>더 자연스러운 목소리를 쓰려면</summary><ul class="vhelp">
     <li><b>컴퓨터</b> 크롬에서 Claude로 이 앱을 열면 Claude 목소리로 읽습니다. 파일로 열 때는 Edge 브라우저의 Online (Natural) 목소리가 자연스럽습니다.</li>
     <li><b>안드로이드</b> 목소리 종류는 휴대폰이 정합니다. 휴대폰 설정에서 '글자 읽어주기'를 찾아 기본 엔진을 Google 음성 서비스로 바꾸고, 그 안에서 영어(미국) 음성을 고르세요. 메뉴 이름은 기종마다 조금 다릅니다.</li>
     <li><b>아이폰</b> 웹 화면에는 기본 목소리만 열려 있는 경우가 많아, 설정에서 고품질 음성을 내려받아도 여기 목록에 나오지 않을 수 있습니다.</li></ul></details>`}
-  <p class="hint">자연스러움 표시는 목소리 이름으로 어림한 것입니다. 고른 목소리는 이 기기에만 저장되고, 질문·추천 답변·따라 말하기에 모두 쓰입니다.</p>
+  <p class="hint">${V.engine === "web" ? "자연스러움 표시는 목소리 이름으로 어림한 것입니다. " : ""}고른 목소리는 이 기기에만 저장되고, 질문·추천 답변·따라 말하기에 모두 쓰입니다.</p>
   <button class="btn primary big" data-act="sheetClose">확인</button></div>`;
   }
   function paceSheet() {
@@ -10643,7 +10744,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
   <p class="sheetp">질문은 시험 진행자가 묻는 속도에 맞춰 읽습니다. 다만 실제 진행자의 속도는 공개된 수치가 없어서, 원어민이 또박또박 묻는 속도인 <b>분당 약 ${PACE_DEFAULT}단어</b>를 시험 속도로 잡았습니다. 시험장에서 들은 것과 다르게 느껴지면 아래에서 맞추세요.</p>
   <div class="paceopts" role="radiogroup" aria-label="질문 듣기 속도">${PACE_OPTIONS.map((w) => `<button role="radio" aria-checked="${w === t}" class="${w === t ? "on" : ""}" data-act="paceSet" data-w="${w}"><b>${PACE_NAMES[w]}</b><span>분당 ${w}단어</span></button>`).join("")}</div>
   <p class="row"><button class="btn${playing ? " is-saying" : ""}" data-act="paceTry">${playing ? EQ + "재생 중 · 멈추기" : "이 속도로 들어 보기"}</button></p>
-  <p class="hint" id="paceinfo">기기와 목소리마다 읽는 빠르기가 달라서, 읽을 때마다 걸린 시간을 재서 배속을 맞춥니다. ${info.measured ? `이 기기의 목소리는 보통 배속에서 분당 약 ${info.base}단어를 읽습니다. 그래서 지금은 ${info.rate.toFixed(2)}배로 읽습니다.` : "이 기기에서는 아직 잰 적이 없어서 처음 한두 번은 조금 다를 수 있습니다. 들을수록 정확해집니다."}</p>
+  <p class="hint" id="paceinfo">기기와 목소리마다 읽는 빠르기가 달라서, 읽을 때마다 걸린 시간을 재서 배속을 맞춥니다. ${info.measured ? `지금 목소리는 보통 배속에서 분당 약 ${info.base}단어를 읽습니다. 그래서 지금은 ${info.rate.toFixed(2)}배로 읽습니다.` : "이 기기에서는 아직 잰 적이 없어서 처음 한두 번은 조금 다를 수 있습니다. 들을수록 정확해집니다."}</p>
   <p class="hint">이 속도는 질문, 추천 답변, 따라 말하기에 모두 쓰입니다. 따라 말하기의 "느리게"는 여기서 고른 속도의 0.8배입니다.</p>
   <button class="btn primary big" data-act="sheetClose">확인</button></div>`;
   }

@@ -3,6 +3,7 @@
 // Claude 안에서 열렸을 때만: Claude의 저장소, 음성, AI 피드백을 추가로 씁니다.
 declare global { interface Window { claude?: any; webkitSpeechRecognition?: any; SpeechRecognition?: any; } }
 
+import { REC, REC_GAP, clipsOf, recReady } from './voice';
 export const inClaude = !!(window.claude && window.claude.use);
 
 export const caps: { sample: any; tts: any; dict: any; db: any } = { sample: undefined, tts: undefined, dict: undefined, db: undefined };
@@ -27,10 +28,11 @@ let sayToken = 0;
  * Claude 안에서는 Claude 목소리 네 가지 가운데 고를 수 있습니다. 고른 값은 이 기기에만 저장합니다.
  */
 const VOICE_KEY = 'opic-al-note-voice';
-const voicePref: { web: string; claude: string } = { web: '', claude: '' };
+/** rec: 앱에 담아 둔 목소리. '' = 자동(첫 번째), 'off' = 기기 목소리를 직접 고름 */
+const voicePref: { web: string; claude: string; rec: string } = { web: '', claude: '', rec: '' };
 try {
   const r = JSON.parse(localStorage.getItem(VOICE_KEY) || 'null');
-  if (r && typeof r === 'object') { if (typeof r.web === 'string') voicePref.web = r.web.slice(0, 200); if (typeof r.claude === 'string') voicePref.claude = r.claude.slice(0, 40); }
+  if (r && typeof r === 'object') { if (typeof r.web === 'string') voicePref.web = r.web.slice(0, 200); if (typeof r.claude === 'string') voicePref.claude = r.claude.slice(0, 40); if (typeof r.rec === 'string') voicePref.rec = r.rec.slice(0, 40); }
 } catch (e) { /* 저장된 값이 없으면 자동 */ }
 const saveVoicePref = () => { try { localStorage.setItem(VOICE_KEY, JSON.stringify(voicePref)); } catch (e) { /* 무시 */ } };
 let claudeVoices = ['buttery', 'airy', 'glassy', 'rounded'];
@@ -67,25 +69,34 @@ function webVoice() {
   const mine = voicePref.web ? vs.find(x => voiceId(x.v) === voicePref.web) : null;
   return (mine || vs[0]).v;
 }
+// 음성 파일은 호스팅된 사이트에만 있습니다(Claude 안과 파일로 연 화면에서는 쓰지 않음).
+const recOn = recReady && !inClaude && location.protocol === 'https:';
+const recVoice = () => recOn && voicePref.rec !== 'off' ? REC.find(r => r.id === voicePref.rec) || REC[0] : null;
 const REGION: Record<string, string> = { US: '미국', GB: '영국', AU: '호주', CA: '캐나다', IN: '인도', IE: '아일랜드', ZA: '남아공', NZ: '뉴질랜드', SG: '싱가포르', PH: '필리핀', NG: '나이지리아', HK: '홍콩' };
 const regionKo = (lang: string) => { const m = /^en[-_]([A-Za-z]{2})/.exec(lang || ''); const c = m ? m[1].toUpperCase() : ''; return c ? (REGION[c] || c) : ''; };
 const cleanVoiceName = (n: string) => String(n || '').replace(/^Microsoft\s+/i, '').replace(/\s+-\s+English.*$/i, '').slice(0, 44) || '이름 없는 목소리';
 export interface VoiceItem { id: string; name: string; region: string; tag: '' | 'good' | 'robot'; female?: boolean; }
-/** 목소리 고르기 창에 보여 줄 정보. engine: 'claude'는 Claude 목소리, 'web'은 기기 목소리 */
-export function voiceInfo(): { engine: 'claude' | 'web' | 'none'; chosen: string; auto: string; list: VoiceItem[] } {
+/** 목소리 고르기 창에 보여 줄 정보. engine: 'claude'는 Claude 목소리, 'rec'은 앱에 담아 둔 목소리(기기 목소리도 고를 수 있음), 'web'은 기기 목소리만 */
+export function voiceInfo(): { engine: 'claude' | 'rec' | 'web' | 'none'; chosen: string; auto: string; list: VoiceItem[] } {
   if (ttsDenied) return { engine: 'none', chosen: '', auto: '', list: [] };
   if (caps.tts) return { engine: 'claude', chosen: claudeVoices.indexOf(voicePref.claude) >= 0 ? voicePref.claude : '', auto: '', list: claudeVoices.map(n => ({ id: n, name: n.charAt(0).toUpperCase() + n.slice(1), region: '', tag: '' as const })) };
   if (!('speechSynthesis' in window)) return { engine: 'none', chosen: '', auto: '', list: [] };
   const vs = rankedVoices();
+  const webId = voicePref.web && vs.some(x => voiceId(x.v) === voicePref.web) ? voicePref.web : '';
   return {
-    engine: 'web',
-    chosen: voicePref.web && vs.some(x => voiceId(x.v) === voicePref.web) ? voicePref.web : '',
-    auto: vs.length ? cleanVoiceName(vs[0].v.name) : '',
-    list: vs.map(x => ({ id: voiceId(x.v), name: cleanVoiceName(x.v.name), region: regionKo(x.v.lang), tag: x.q >= 70 ? 'good' as const : x.q < 0 ? 'robot' as const : '' as const, female: isFemale(x.v) })),
+    engine: recOn ? 'rec' : 'web',
+    chosen: !recOn || voicePref.rec === 'off' ? webId : voicePref.rec && 'rec:' + voicePref.rec,
+    auto: recOn ? REC[0].name : vs.length ? cleanVoiceName(vs[0].v.name) : '',
+    list: (recOn ? REC : []).map(r => ({ id: 'rec:' + r.id, name: r.name, region: '미국', tag: '', female: r.female }) as VoiceItem).concat(vs.map(x => ({ id: voiceId(x.v), name: cleanVoiceName(x.v.name), region: regionKo(x.v.lang), tag: x.q >= 70 ? 'good' as const : x.q < 0 ? 'robot' as const : '' as const, female: isFemale(x.v) }))),
   };
 }
-/** 목소리를 고릅니다. 빈 문자열은 자동(가장 나은 것으로 어림한 목소리, Claude에서는 내 Claude 설정) */
-export function setVoice(id: string) { if (caps.tts) voicePref.claude = id; else voicePref.web = id; saveVoicePref(); }
+/** 목소리를 고릅니다. 빈 문자열은 자동(담아 둔 첫 목소리나 가장 나은 것으로 어림한 기기 목소리, Claude에서는 내 Claude 설정) */
+export function setVoice(id: string) {
+  if (caps.tts) voicePref.claude = id;
+  else if (recOn && (!id || id.startsWith('rec:'))) voicePref.rec = id.slice(4);
+  else { voicePref.web = id; if (recOn) voicePref.rec = 'off'; }
+  saveVoicePref();
+}
 /** 소리를 낼 수 있는지. Claude 음성을 연결하는 동안(아직 답이 없을 때)에도 기기 목소리가 있으면 그것으로 읽습니다. */
 export const canSpeak = () => !ttsDenied && (!!caps.tts || 'speechSynthesis' in window);
 
@@ -145,8 +156,10 @@ try {
 } catch (e) { /* 저장된 값이 없거나 읽을 수 없으면 기본값 */ }
 const savePace = () => { try { localStorage.setItem(PACE_KEY, JSON.stringify(pace)); } catch (e) { /* 무시 */ } };
 const claudeVoice = () => (claudeVoices.indexOf(voicePref.claude) >= 0 ? voicePref.claude : '');
-const voiceKey = () => { if (caps.tts) return claudeVoice() ? 'claude:' + claudeVoice() : 'claude'; const v = webVoice(); return 'web:' + (v ? v.name : 'default'); };
-const baseOfVoice = (key: string) => pace.base[key] ? pace.base[key].wpm : (key.indexOf('claude') === 0 ? ASSUME.claude : ASSUME.web);
+const webKey = () => { const v = webVoice(); return 'web:' + (v ? v.name : 'default'); };
+const voiceKey = () => { if (caps.tts) return claudeVoice() ? 'claude:' + claudeVoice() : 'claude'; const r = recVoice(); return r ? 'rec:' + r.id : webKey(); };
+const recWpm = (key: string) => { const r = REC.find(x => 'rec:' + x.id === key); return r ? r.wpm : 0; };
+const baseOfVoice = (key: string) => recWpm(key) || (pace.base[key] ? pace.base[key].wpm : (key.indexOf('claude') === 0 ? ASSUME.claude : ASSUME.web));
 /** 목표 속도의 mult배로 읽으려면 엔진에 줄 배속 */
 function engineRate(key: string, mult: number) {
   const r = mult * pace.target / baseOfVoice(key);
@@ -177,7 +190,7 @@ export const onPace = (f: () => void) => { paceListener = f; };
 /** 지금 목소리의 상태: 잰 적이 있는지, 1배속 빠르기, 지금 쓰는 배속 */
 export function paceInfo() {
   const key = voiceKey(), b = pace.base[key];
-  return { measured: !!b, samples: b ? b.n : 0, base: Math.round(baseOfVoice(key)), rate: engineRate(key, 1), target: pace.target };
+  return { measured: !!b || recWpm(key) > 0, samples: b ? b.n : 0, base: Math.round(baseOfVoice(key)), rate: engineRate(key, 1), target: pace.target };
 }
 
 /**
@@ -215,6 +228,7 @@ function claudeIssue(e: any, text: string, quiet: boolean): SayIssue {
 export function say(text: string, mult = 1): Promise<boolean> {
   if (ttsDenied) { setIssue('denied'); return Promise.resolve(false); }
   const mine = ++sayToken;
+  stopClips();
   speech.text = text;
   setIssue('');
   const key = voiceKey(), rate = engineRate(key, mult);
@@ -236,7 +250,48 @@ export function say(text: string, mult = 1): Promise<boolean> {
       })
       .finally(() => { if (mine === sayToken) setSpeech(false); });
   }
-  if (!('speechSynthesis' in window)) { setIssue('fail'); sayFailed(text); return Promise.resolve(false); }
+  const rec = recVoice(), clips = rec && clipsOf(text);
+  return rec && clips ? sayClips(rec.id, clips, rate, mine).then(ok => ok === null ? sayWeb(text, mult, mine) : ok) : sayWeb(text, mult, mine);
+}
+
+/* ---------- 앱에 담아 둔 목소리 ---------- */
+const SILENCE = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA';
+let recAudio: HTMLAudioElement | null = null;
+/** 지금 트는 파일이 끝나기를 기다리는 곳에 그만 기다리라고 알립니다. */
+let endClip: () => void = () => {};
+function stopClips() { if (recAudio && recAudio.getAttribute('src')) { recAudio.pause(); recAudio.removeAttribute('src'); recAudio.load(); } endClip(); }
+const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+/** 문장 파일들을 이어서 틉니다. true 끝까지 읽음, false 도중에 멈춤, null 틀 수 없음(기기 목소리로 대신 읽게) */
+async function sayClips(id: string, keys: string[], rate: number, mine: number): Promise<boolean | null> {
+  const a = recAudio || (recAudio = new Audio()), live = () => mine === sayToken;
+  let urls: string[] = [];
+  // 아이폰은 누른 순간에 튼 적이 있는 소리 칸만 나중에 스스로 틀 수 있어서, 파일을 받기 전에 빈 소리를 먼저 틉니다.
+  a.src = SILENCE; a.play().catch(() => { /* 곧 진짜 소리로 바꾸므로 무시 */ });
+  setSpeech(true, 'starting');
+  try {
+    urls = (await within(Promise.all(keys.map(k => fetch(`audio/${id}/${k}.mp3`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }))), 6000)).map(b => URL.createObjectURL(b));
+    for (let i = 0; i < urls.length && live(); i++) {
+      if (i) await new Promise(r => setTimeout(r, REC_GAP / rate));
+      if (!live()) break;
+      a.src = urls[i]; a.defaultPlaybackRate = a.playbackRate = rate;
+      await within(a.play(), 4000);
+      if (!live()) break;
+      setSpeech(true, 'speaking');
+      await new Promise<void>((ok, no) => { endClip = ok; a.onpause = a.onended = () => ok(); a.onerror = () => no(new Error('play')); });
+      if (live() && !a.ended) hush(); // 전화나 잠금 화면이 멈춘 경우
+    }
+    if (live()) { setSpeech(false); stopClips(); return true; } // 다 읽으면 소리 칸을 비워 마이크가 바로 쓸 수 있게 합니다.
+    setIssue('stopped'); return false;
+  } catch (e) {
+    if (live()) return null;
+    setIssue('stopped'); return false;
+  } finally { urls.forEach(u => URL.revokeObjectURL(u)); }
+}
+
+/** 기기에 들어 있는 목소리로 읽습니다. */
+function sayWeb(text: string, mult: number, mine: number): Promise<boolean> {
+  const key = webKey(), rate = engineRate(key, mult);
+  if (!('speechSynthesis' in window)) { setSpeech(false); setIssue('fail'); sayFailed(text); return Promise.resolve(false); }
   return new Promise<boolean>(resolve => {
     try {
       const s = window.speechSynthesis;
@@ -364,6 +419,7 @@ async function webRepeat(text: string, n: number, gap: number, mult: number, hoo
 }
 export function hush() {
   sayToken++;
+  stopClips();
   setSpeech(false);
   try { if (caps.tts) Promise.resolve(caps.tts.stop()).catch(() => { /* 무시 */ }); } catch (e) { /* 무시 */ }
   try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* 무시 */ }

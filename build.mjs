@@ -1,10 +1,13 @@
 // 빌드: TypeScript 묶기 → dist/site(호스팅용 폴더), dist/opic-al-note.html(파일 하나짜리)
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, existsSync } from 'node:fs';
 
 mkdirSync('dist/site', { recursive: true });
-await build({ entryPoints: ['src/main.ts'], bundle: true, format: 'iife', target: ['es2018'], charset: 'utf8', minify: process.argv.includes('--minify'), outfile: 'dist/site/app.js', logLevel: 'warning' });
+// 담아 둔 목소리: 모든 목소리에 파일이 있는 문장만 앱에 알려 줍니다(scripts/voices.py가 만듦).
+const clips = [...readFileSync('src/voice.ts', 'utf8').matchAll(/\{ id: '(\w+)'/g)].map(m => 'dist/site/audio/' + m[1]).map(d => new Set(existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.mp3')).map(f => f.slice(0, -4)) : []));
+const recKeys = [...clips[0]].filter(k => clips.every(c => c.has(k))).sort().join(' ');
+await build({ entryPoints: ['src/main.ts'], define: { REC_KEYS: JSON.stringify(recKeys) }, bundle: true, format: 'iife', target: ['es2018'], charset: 'utf8', minify: process.argv.includes('--minify'), outfile: 'dist/site/app.js', logLevel: 'warning' });
 
 const css = readFileSync('src/base.css', 'utf8') + '\n' + readFileSync('src/extra.css', 'utf8');
 const shell = readFileSync('src/shell.html', 'utf8');
@@ -37,7 +40,7 @@ ${shell}<script src="app.js"></script>
 for (const f of readdirSync('public')) copyFileSync('public/' + f, 'dist/site/' + f);
 // 파일 내용이 바뀐 빌드에서만 버전이 바뀌고, 그때만 폰이 새로 받습니다.
 const ver = createHash('sha256');
-for (const f of readdirSync('dist/site').sort()) ver.update(readFileSync('dist/site/' + f));
+for (const f of readdirSync('dist/site', { withFileTypes: true }).filter(f => f.isFile()).map(f => f.name).sort()) ver.update(readFileSync('dist/site/' + f));
 writeFileSync('dist/site/sw.js', readFileSync('public/sw.js', 'utf8').replace("'__VER__'", `'${ver.digest('hex').slice(0, 12)}'`));
 
 // 2) 파일 하나짜리: 이 파일만 있으면 어디서든 열림
@@ -54,4 +57,4 @@ ${js.replace(/<\/script/gi, '<\\/script')}</script>
 </body>
 </html>
 `);
-console.log('빌드 완료: dist/site/, dist/opic-al-note.html');
+console.log(`빌드 완료: dist/site/, dist/opic-al-note.html · 담아 둔 목소리 문장 ${recKeys ? recKeys.split(' ').length : 0}개`);
