@@ -25,7 +25,8 @@ button,textarea,input{font:inherit;color:inherit}
 #banner{font-size:12.5px;color:var(--muted);background:var(--accent-soft);padding:6px 16px}
 #banner:empty{display:none}
 
-main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* position:relative = 안에 있는 숨은 라벨(.sr)이 문서 높이를 늘려, 끝까지 내렸을 때 화면이 통째로 밀리는 것을 막습니다. */
+main{position:relative;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #view{max-width:680px;margin:0 auto;padding:18px 16px 28px;display:flex;flex-direction:column;gap:16px}
 .boot{color:var(--muted)}
 .plan{display:flex;flex-direction:column;gap:6px}
