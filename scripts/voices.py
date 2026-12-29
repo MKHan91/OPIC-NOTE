@@ -21,6 +21,7 @@ def kokoro(models, text, who, speed):
         import onnxruntime as ort; from kokoro_onnx import Kokoro; from misaki import en, espeak
         o = ort.SessionOptions(); o.intra_op_num_threads = os.cpu_count()   # 기본값은 코어 하나만 씀
         _m['k'] = Kokoro.from_session(ort.InferenceSession(models + '/kk/kokoro-v1.0.onnx', o, providers=['CPUExecutionProvider']), models + '/kk/voices-v1.0.bin'); _m['g'] = en.G2P(trf=False, british=False, fallback=espeak.EspeakFallback(british=False))
+    if not re.search(r'[.!?,]["”]?$', text): text += ','   # 부호 없는 표현 조각은 끝 낱말이 잘릴 때가 있음
     for p, ph in SAY: text = re.sub(p, lambda m: f'[{m.group()}](/{ph}/)', text)
     a, sr = _m['k'].create(_m['g'](text)[0], voice=who, speed=speed, is_phonemes=True, trim=True); return a, sr
 def super3(models, text, who, speed):
