@@ -1062,3 +1062,20 @@ p.fixlist{padding-left:0;font-size:15px}
 .aimsum li.ok b::before{content:"✓ ";color:color-mix(in srgb,var(--good) 82%,var(--ink))}
 .aimsum li span{color:var(--muted)}
 .stuck.around{margin-top:-4px}
+
+/* ③ 내 영어 점검: 색과 함께 글(틀림·어색함)과 밑줄로도 구분합니다. */
+.ckbox:empty{display:none}
+.ckbox{margin-top:6px}
+.ckgo{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--accent);font-weight:600;text-decoration:none}
+.ck{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.ck p,.ck ul{margin:0;padding:0}
+.ck ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.ck .en{font-size:16px}
+.ckv{font-weight:600}
+.ck.ok .ckv{color:var(--good)}
+.ck.ok .ckv::before{content:"✓ "}
+.ckk{margin-right:8px;font-size:12px;font-weight:600;color:var(--muted)}
+.ck del{color:var(--muted)}
+.ck ins{font-weight:600;text-decoration-thickness:2px;text-underline-offset:3px}
+.ckf{padding-top:8px !important;border-top:1px solid var(--line)}
+.ckf .link{display:block;min-height:44px;font-size:14px;font-weight:600}
