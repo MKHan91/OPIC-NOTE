@@ -1,6 +1,7 @@
 // 실행 환경 연결.
 // 어디서나: 브라우저 기본 기능(음성 합성, 음성 인식, localStorage)으로 동작합니다.
 // Claude 안에서 열렸을 때만: Claude의 저장소, 음성, AI 피드백을 추가로 씁니다.
+// Claude 밖에서 AI: 내 Claude API 키를 넣으면 Anthropic을 직접 불러 같은 AI 기능을 씁니다.
 declare global { interface Window { claude?: any; webkitSpeechRecognition?: any; SpeechRecognition?: any; } }
 
 import { REC, REC_GAP, clipsOf, recReady } from './voice';
@@ -470,12 +471,51 @@ function webDictation() {
   };
 }
 
+/* ---------- Claude 밖에서의 AI: 내 Claude API 키로 Anthropic을 직접 부릅니다 ---------- */
+/** 답에서 JSON 하나를 꺼냅니다: 전체, 코드 블록, 첫 { 부터 마지막 } 까지 차례로 */
+export function parseJson(t: string) {
+  const f = /```(?:json)?\s*([\s\S]*?)```/.exec(t), a = t.indexOf('{'), b = t.lastIndexOf('}');
+  for (const x of [t, f ? f[1] : '', a >= 0 && b > a ? t.slice(a, b + 1) : '']) { if (!x) continue; try { return JSON.parse(x); } catch (e) { /* 다음 방법 */ } }
+  throw { code: 'invalid_json', message: 'no json' };
+}
+/** 키는 이 기기에만 둡니다. 기록(store.ts의 S)과 따로라서 백업과 Claude 저장소 동기화에 들어가지 않습니다. */
+const KEY_KEY = 'opic-al-note-apikey';
+export function apiKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
+export function setApiKey(k: string) {
+  try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) { /* 저장하지 못해도 이번에는 씁니다 */ }
+  caps.sample = k ? apiSample(k) : null; capsChanged('sample');
+}
+/**
+ * window.claude의 sample과 같은 모양(부르면 { text, modelApplied }, .json은 JSON)이라 AI 기능들이 그대로 씁니다.
+ * shortcut: 모델 이름을 적어 둠, 이 모델들이 은퇴해 오류가 나면 이름을 바꿀 것.
+ */
+function apiSample(key: string) {
+  const call = async (prompt: string, o: any = {}) => {
+    const model = o.model || (o.modelTier === 'quick' ? 'claude-haiku-5-5' : 'claude-sonnet-5-6');
+    let r: Response;
+    try {
+      r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: o.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        // 생각하는 토큰도 max_tokens에 들어가므로 넉넉히 둡니다(쓴 만큼만 계산됩니다).
+        body: JSON.stringify({ model, max_tokens: 16000, ...(o.effort ? { output_config: { effort: o.effort } } : {}), messages: [{ role: 'user', content: prompt }] }),
+      });
+    } catch (e: any) { throw { code: e && e.name === 'AbortError' ? 'cancelled' : 'network' }; }
+    const j: any = await r.json().catch(() => null);
+    if (!r.ok) { const m = String((j && j.error && j.error.message) || ''); throw { code: r.status === 401 || r.status === 403 ? 'bad_key' : r.status === 429 ? 'rate_limited' : /credit/i.test(m) ? 'no_credit' : 'api', message: m }; }
+    if (!j) throw { code: o.signal && o.signal.aborted ? 'cancelled' : 'api' };
+    if (j.stop_reason === 'refusal') throw { code: 'refused' };
+    return { text: (Array.isArray(j.content) ? j.content : []).filter((b: any) => b && b.type === 'text').map((b: any) => String(b.text || '')).join(''), modelApplied: model };
+  };
+  return Object.assign(call, { json: async (prompt: string, o?: any) => parseJson((await call(prompt, o)).text) });
+}
+
 /** 기능을 하나씩 연결하고, 연결될 때마다 onChange를 부릅니다. */
 export function initPlatform(onChange: (what: string) => void) {
   capsChanged = onChange;
   try { if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', () => onChange('voices')); } catch (e) { /* 무시 */ }
   if (!inClaude) {
-    caps.sample = null; caps.db = null; caps.tts = null;
+    caps.sample = apiKey() ? apiSample(apiKey()) : null; caps.db = null; caps.tts = null;
     caps.dict = location.protocol === 'file:' ? null : webDictation();
     // 일부 브라우저는 목소리 목록을 늦게 채웁니다.
     try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (e) { /* 무시 */ }

@@ -932,3 +932,10 @@ p.fixlist{padding-left:0;font-size:15px}
 .ck ins{font-weight:600;text-decoration-thickness:2px;text-underline-offset:3px}
 .ckf{padding-top:8px !important;border-top:1px solid var(--line)}
 .ckf .link{display:block;min-height:44px;font-size:14px;font-weight:600}
+
+/* Claude API 키 넣는 창 */
+.keyl{font-size:14px;font-weight:600}
+.keyin{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:400 16px/1.4 var(--mono)}
+.keyin[aria-invalid="true"]{border-color:var(--rec);border-width:2px}
+.keymsg:empty{display:none}
+.keymsg{color:var(--rec)}
