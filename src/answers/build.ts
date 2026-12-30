@@ -178,7 +178,7 @@ const LINK_USE: Record<string, string> = {
   'so': '앞 칸의 결과로 이어질 때', 'and then': '그다음 일로 넘어갈 때', 'then': '그다음 일로 넘어갈 때', 'but then': '예상과 다른 일로 넘어갈 때', 'but': '앞과 다른 이야기로 넘어갈 때',
   'luckily': '해결로 넘어갈 때', 'fortunately': '해결로 넘어갈 때', 'thankfully': '해결로 넘어갈 때', 'in the end': '결과로 마무리할 때', 'finally': '마지막 일로 넘어갈 때',
   'looking back': '돌아보며 느낀 점을 말할 때', 'when i look back': '돌아보며 느낀 점을 말할 때', 'thinking back': '돌아보며 느낀 점을 말할 때', 'since then': '그 뒤로 달라진 것을 말할 때',
-  'at first': '처음 상황부터 꺼낼 때', 'at that time': '그때 상황을 그릴 때', 'one day': '사건을 꺼낼 때', 'first of all': '하나씩 꺼내기 시작할 때', 'first': '하나씩 꺼내기 시작할 때', 'to begin with': '하나씩 꺼내기 시작할 때',
+  'at first': '처음 상황부터 꺼낼 때', 'at that time': '그때 상황을 그릴 때', 'one day': '사건을 꺼낼 때', 'first of all': '여러 가지 중 첫 번째를 말할 때', 'first': '여러 가지 중 첫 번째를 말할 때', 'to begin with': '여러 가지 중 첫 번째를 말할 때',
   "that's why": '앞에서 말한 이유를 받아 정리할 때', "so that's why": '앞에서 말한 이유를 받아 정리할 때', 'this is why': '앞에서 말한 이유를 받아 정리할 때',
   'personally': '내 생각으로 넘어갈 때', 'in my opinion': '내 생각으로 넘어갈 때', 'as for me': '내 이야기로 넘어갈 때', 'these days': '요즘 이야기로 넘어갈 때', 'nowadays': '요즘 이야기로 넘어갈 때',
   'in the past': '예전 이야기로 시작할 때', 'as a result': '결과와 영향을 말할 때', 'because of this': '결과와 영향을 말할 때', 'on the other hand': '다른 쪽으로 넘어갈 때', 'however': '앞과 다른 이야기로 넘어갈 때',

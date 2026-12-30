@@ -3245,9 +3245,9 @@
     "at first": "처음 상황부터 꺼낼 때",
     "at that time": "그때 상황을 그릴 때",
     "one day": "사건을 꺼낼 때",
-    "first of all": "하나씩 꺼내기 시작할 때",
-    "first": "하나씩 꺼내기 시작할 때",
-    "to begin with": "하나씩 꺼내기 시작할 때",
+    "first of all": "여러 가지 중 첫 번째를 말할 때",
+    "first": "여러 가지 중 첫 번째를 말할 때",
+    "to begin with": "여러 가지 중 첫 번째를 말할 때",
     "that's why": "앞에서 말한 이유를 받아 정리할 때",
     "so that's why": "앞에서 말한 이유를 받아 정리할 때",
     "this is why": "앞에서 말한 이유를 받아 정리할 때",
@@ -9379,7 +9379,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     <div class="qzbank" role="group" aria-label="낱말 조각">${tiles.map((t, ti) => sel.indexOf(ti) >= 0 ? `<span class="qtile en ghost" aria-hidden="true"><i>${esc(t)}</i></span>` : `<button type="button" class="qtile en" data-act="qzTile" data-i="${ti}"${lock}>${esc(t)}</button>`).join("")}</div>`;
     }
     if (type === "mean" || type === "lmean" || type === "cloze") {
-      const head = type === "lmean" ? play(it.en) : type === "mean" ? `<p class="qzen en">${esc(it.en)}</p>${canSpeak() ? `<p class="row centerrow">${listenBtn(it.en)}</p>` : ""}` : `<p class="qzcloze en"><span class="prev">${esc(it.prev)}</span> <span class="gap${C ? " filled" : ""}">${C ? esc(it.conn) : '<span class="sr">빈칸</span>'}</span> ${esc(it.rest)}</p><p class="qzuse"><b>쓰임</b>${esc(it.use)}</p>`;
+      const head = type === "lmean" ? play(it.en) : type === "mean" ? `<p class="qzen en">${esc(it.en)}</p>${canSpeak() ? `<p class="row centerrow">${listenBtn(it.en)}</p>` : ""}` : `<p class="qzcloze en"><span class="prev">${esc(it.prev)}</span> <span class="gap${C ? " filled" : ""}">${C ? esc(it.conn) : '<span class="sr">빈칸</span>'}</span> ${esc(it.rest)}</p><p class="qzuse"><b>이럴 때 써요</b>${esc(it.use)}</p>`;
       return `${head}<div class="qzopts" role="radiogroup" aria-label="보기">${(P.opts || []).map((o, i) => `<button type="button" role="radio" aria-checked="${St.pick === i}" class="qopt${St.pick === i ? " on" : ""}${C ? i === P.right ? " right" : St.pick === i ? " wrong" : "" : ""}" data-act="qzPick" data-i="${i}"${lock}><span class="qn" aria-hidden="true">${i + 1}</span><span class="${type === "cloze" ? "en" : ""}"${type === "cloze" ? "" : ' lang="ko"'}>${esc(o)}</span></button>`).join("")}</div>`;
     }
     const mic = caps.dict ? `<div class="micwrap"><button class="micbig${ui.listening ? " on" : ""}" id="mic" data-act="mic" aria-pressed="${ui.listening}" aria-label="마이크로 말하기"${lock}>${ICON.mic}</button><span class="hint" id="mictext">${ui.listening ? "듣는 중 · 눌러서 멈춤" : "눌러서 말하기"}</span></div>` : "";

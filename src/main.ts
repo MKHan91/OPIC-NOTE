@@ -1703,7 +1703,7 @@ function qzWork(Q: any): string {
   }
   if (type === 'mean' || type === 'lmean' || type === 'cloze') {
     const head = type === 'lmean' ? play(it.en) : type === 'mean' ? `<p class="qzen en">${esc(it.en)}</p>${canSpeak() ? `<p class="row centerrow">${listenBtn(it.en)}</p>` : ''}`
-      : `<p class="qzcloze en"><span class="prev">${esc(it.prev)}</span> <span class="gap${C ? ' filled' : ''}">${C ? esc(it.conn) : '<span class="sr">빈칸</span>'}</span> ${esc(it.rest)}</p><p class="qzuse"><b>쓰임</b>${esc(it.use)}</p>`;
+      : `<p class="qzcloze en"><span class="prev">${esc(it.prev)}</span> <span class="gap${C ? ' filled' : ''}">${C ? esc(it.conn) : '<span class="sr">빈칸</span>'}</span> ${esc(it.rest)}</p><p class="qzuse"><b>이럴 때 써요</b>${esc(it.use)}</p>`;
     return `${head}<div class="qzopts" role="radiogroup" aria-label="보기">${(P.opts || []).map((o: string, i: number) => `<button type="button" role="radio" aria-checked="${St.pick === i}" class="qopt${St.pick === i ? ' on' : ''}${C ? (i === P.right ? ' right' : St.pick === i ? ' wrong' : '') : ''}" data-act="qzPick" data-i="${i}"${lock}><span class="qn" aria-hidden="true">${i + 1}</span><span class="${type === 'cloze' ? 'en' : ''}"${type === 'cloze' ? '' : ' lang="ko"'}>${esc(o)}</span></button>`).join('')}</div>`;
   }
   // 한글을 보고 영어로 말하기: 마이크가 없으면 적거나 키보드의 마이크 키로
