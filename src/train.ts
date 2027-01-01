@@ -1,7 +1,7 @@
 // 훈련 길: AL 채점 기준에서 IH 답변이 무너지는 곳(시간 틀, 문단, 어휘)과 돌발 상황, 외운 티를 하나씩 겨냥한 하루 훈련의 규칙.
 // 화면과 저장은 main.ts가 맡고, 여기에는 화면 없이 돌릴 수 있는 계산과 직접 쓴 안내 문구만 둡니다(검사 스크립트도 이 파일을 그대로 씁니다).
 // 근거: ACTFL Proficiency Guidelines 2024(말하기), ACTFL OPIc Familiarization Guide 2024, ACTFL이 IH 수험자에게 주는 피드백 문서,
-// 그리고 말하기 연구(말하기 전 계획, 과제 반복과 4/3/2, 섀도잉, 덩어리 표현, 자기 말 점검, 소통 전략 훈련). README에 출처를 적어 두었습니다.
+// 그리고 말하기 연구(말하기 전 계획, 과제 반복과 4/3/2, 섀도잉, 덩어리 표현, 자기 말 점검, 소통 전략 훈련). docs/DETAILS.md에 출처를 적어 두었습니다.
 import { plan } from './curriculum';
 import { addDays, dowOf, wc } from './util';
 import { connectorsIn } from './answers';
