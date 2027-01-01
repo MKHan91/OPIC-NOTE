@@ -143,3 +143,17 @@ scripts/validate.ts
 build.mjs
 dist/              빌드 결과물
 ```
+
+## 출처
+
+훈련 길을 만들 때 근거로 삼은 자료입니다.
+
+- 공식 기준: [ACTFL Proficiency Guidelines 2024](https://www.actfl.org/educator-resources/actfl-proficiency-guidelines), [ACTFL OPIc Familiarization Guide 2024](https://www.actfl.org/uploads/files/general/OPIc_Familiarization_Guide_2024_FINAL.pdf), [ACTFL OPIc 안내](https://www.actfl.org/assessments/postsecondary-assessments/oral-proficiency-interview-computer-opic), [ACTFL 수험자 안내](https://www.actfl.org/assessments/postsecondary-assessments/opi/tips-for-opi-and-opic-test-takers), [ACTFL의 IH 수험자 피드백 문서](https://calvin.edu/sites/default/files/migrated/dA-633ce8d5e9-Feedback-for-IH-Speaker-of-Spanish.pdf)
+- 암기한 답: [Gates 외 2020, Language Testing in Asia](https://link.springer.com/article/10.1186/s40468-020-00110-5)
+- 과제 반복과 4/3/2: Nation 1989, [De Jong & Perfetti 2011](https://www.lrdc.pitt.edu/perfettilab/pubpdfs/de%20Jong%20Language%20Learning.pdf), [Lambert, Kormos & Minn 2017](https://eprints.lancs.ac.uk/78248/1/Taskrepetion_SSLA_Authorversion.pdf), [Bui 외(간격의 효과)](https://eprints.whiterose.ac.uk/139941/2/System_FinalV.pdf), [Suzuki & Hanzawa 2021](https://www.cambridge.org/core/services/aop-cambridge-core/content/view/S0272263121000358), [Boers 2014와 Thai & Boers 2016의 요약](https://americanenglish.state.gov/files/ae/resource_files/63_3_p02-08.pdf)
+- 말하기 전 계획: [Suzuki 2017의 연구 종합](https://scholarspace.manoa.hawaii.edu/items/4ae7dbb4-f24a-4594-9269-256ab9849c9a)
+- 덩어리 표현: [Boers 외 2006](https://benjamins.com/online/ebop/publications/44877), [François & Albakry 2021](https://scholarspace.manoa.hawaii.edu/server/api/core/bitstreams/4cfac547-6780-4c56-bdaa-7776823c329b/content)
+- 섀도잉: [문헌 고찰(Oxford, 2024)](https://ora.ox.ac.uk/objects/uuid:3104cae1-3a6b-400a-b173-de44384238d2), [Hamada 2018](https://journals.sagepub.com/doi/10.1177/0033688218771380)
+- 자기 말 점검: Lynch 2001·2007(자기 말을 받아 적고 고치기)
+- 소통 전략 훈련: Dörnyei 1995, Nakatani 2005([요약이 실린 글](https://teslcanadajournal.ca/index.php/tesl/article/download/1056/875/1137))
+- 한국어 등급 설명과 시험 구조: opic.or.kr 시험소개(등급 설명은 [이 정리](https://wikidocs.net/471223)에 인용된 것을 봄)
