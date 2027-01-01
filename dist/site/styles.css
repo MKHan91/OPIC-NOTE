@@ -870,6 +870,12 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .backlink{min-height:36px;font-size:14px}
 .goalrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600}
 .goalrow .chips button{min-height:40px;padding:6px 14px;font-size:14px}
+.tip[open]{flex:1 1 100%}
+.tip summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none}
+.tip summary::-webkit-details-marker{display:none}
+.tipq{width:22px;height:22px;border:1.5px solid var(--accent);border-radius:50%;display:grid;place-items:center;font-size:13px;line-height:1;font-weight:700;color:var(--accent)}
+.tip[open] .tipq{background:var(--accent);color:var(--surface)}
+.tip .hint{font-weight:400;line-height:1.6;padding-bottom:4px}
 .qsec{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .qsec h2{font-size:inherit}
 .qsechead{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 16px;border:0;background:none;font:600 15px/1.3 var(--ui);color:var(--ink);text-align:left;cursor:pointer}
