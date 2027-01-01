@@ -987,6 +987,12 @@ details.kwh summary{cursor:pointer;display:list-item;min-height:32px;font-size:1
 .mcomp dd{margin:0;font-size:14px;line-height:1.65}
 .mcomp dd b{font-weight:600}
 .minfo .hint{margin:0}
+.mmix{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.65}
+.mmix h3{margin:0 0 3px;font-size:14.5px;font-weight:700}
+.mmix p{margin:0}
+.mmix ol,.mmix ul{margin:6px 0 10px;padding-left:20px}
+.mmix li{margin:3px 0}
+.mmix b{font-weight:600}
 .minfo .hint b{color:var(--ink);font-weight:600}
 /* 퀴즈 길의 홈 */
 .gring.lg{width:64px;height:64px}
