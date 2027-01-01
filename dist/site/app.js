@@ -7001,7 +7001,7 @@ ${t.k}`;
     }
     return {};
   }
-  var tileOk = (picked, answer) => norm2(picked.join(" ")) === answer;
+  var tileOk = (picked2, answer) => norm2(picked2.join(" ")) === answer;
   var EXPAND = { "i'm": "i am", "it's": "it is", "that's": "that is", "there's": "there is", "i'd": "i would", "i'll": "i will", "i've": "i have", "can't": "can not", "cannot": "can not", "couldn't": "could not", "don't": "do not", "doesn't": "does not", "didn't": "did not", "wasn't": "was not", "isn't": "is not", "we're": "we are", "they're": "they are", "he's": "he is", "she's": "she is", "won't": "will not", "aren't": "are not", "weren't": "were not", "haven't": "have not" };
   var NUMS = { "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten", "11": "eleven", "12": "twelve" };
   var SKIP = /* @__PURE__ */ new Set(["a", "an", "the", "really", "so", "very"]);
@@ -7051,23 +7051,26 @@ ${t.k}`;
     const gq = Math.round(+r.goalQ);
     return { u, rv, days, goal: Math.max(1, Math.min(3, Math.round(+r.goal) || 1)), goalQ: GOALS_Q.indexOf(gq) >= 0 ? gq : 4 };
   }
-  function orderOf(day) {
+  function orderOf(day, from = "") {
     const U = units(), pl = plan(day), first = [];
     pl.qs.forEach((q) => {
       const x = unitOf(q.qk);
       if (x && first.indexOf(x) < 0) first.push(x);
     });
     const cur = pl.special ? 0 : Math.min(8, pl.C || 0), rank = (sec) => sec === cur ? 0 : sec < cur ? cur - sec : 100 + sec;
-    const rest = U.map((x, i) => ({ x, i })).filter((o) => first.indexOf(o.x) < 0).sort((a, b) => rank(a.x.sec) - rank(b.x.sec) || a.i - b.i).map((o) => o.x);
-    return first.map((x) => ({ u: x, today: true })).concat(rest.map((x) => ({ u: x, today: false })));
+    const rest = U.map((x, i2) => ({ x, i: i2 })).filter((o) => first.indexOf(o.x) < 0).sort((a, b) => rank(a.x.sec) - rank(b.x.sec) || a.i - b.i).map((o) => o.x);
+    const all = first.map((x) => ({ u: x, today: true })).concat(rest.map((x) => ({ u: x, today: false }))), f = unitOf(from);
+    if (!f) return all;
+    const S2 = U.filter((x) => x.sec === f.sec), i = S2.indexOf(f);
+    return S2.slice(i).concat(S2.slice(0, i)).map((x) => ({ u: x, today: first.indexOf(x) >= 0 })).concat(all.filter((o) => o.u.sec !== f.sec));
   }
-  function nextUp(u, day) {
-    const o = orderOf(day).find((x) => (u[x.u.qk] || 0) < 3);
+  function nextUp(u, day, from = "") {
+    const o = orderOf(day, from).find((x) => (u[x.u.qk] || 0) < 3);
     return o ? { qk: o.u.qk, stage: u[o.u.qk] || 0, today: o.today } : null;
   }
   var SPEAK_STAGE = 3;
-  function nextStep(u, spoke, day) {
-    const o = orderOf(day).find((x) => (u[x.u.qk] || 0) < 3 || !spoke(x.u.qk));
+  function nextStep(u, spoke, day, from = "") {
+    const o = orderOf(day, from).find((x) => (u[x.u.qk] || 0) < 3 || !spoke(x.u.qk));
     return o ? { qk: o.u.qk, stage: Math.min(SPEAK_STAGE, u[o.u.qk] || 0), today: o.today } : null;
   }
   var stepsDone = (u, spoke) => units().reduce((n, x) => n + Math.min(3, u[x.qk] || 0) + (spoke(x.qk) ? 1 : 0), 0);
@@ -7580,7 +7583,8 @@ ${t.k}`;
     return ((d.days[k] || [0])[0] || 0) + (quizWay() ? attempts().filter((a) => a.date === k).length : 0);
   };
   var dayGoal = (d) => quizWay() ? d.goalQ : d.goal;
-  var nextOf = (d) => quizWay() ? nextStep(d.u, spokeFn(), today()) : nextUp(d.u, today());
+  var nextOf = (d, from = "") => quizWay() ? nextStep(d.u, spokeFn(), today(), from) : nextUp(d.u, today(), from);
+  var picked = () => ui.qpath && ui.pathUnit || "";
   var knownMap = () => S.meta.expr && S.meta.expr.known || {};
   var curRound = () => plan(today()).round || 0;
   var rOf = (q) => q && q.round || 0;
@@ -9431,7 +9435,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     d.days[k] = [day[0] + 1, day[1] + Q.first, day[2] + Q.total];
     saveQuiz(d);
     const dayN2 = dayCount(d), goal = dayGoal(d);
-    Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1e3), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN: dayN2, goal, goalNow: dayN2 - 1 < goal && dayN2 >= goal, next: nextOf(d), marks: milestones({ streak0, streak1: streak(), u0, u1: d.u, qk: Q.mode === "unit" ? Q.qk : null }) };
+    Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1e3), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN: dayN2, goal, goalNow: dayN2 - 1 < goal && dayN2 >= goal, next: nextOf(d, picked()), marks: milestones({ streak0, streak1: streak(), u0, u1: d.u, qk: Q.mode === "unit" ? Q.qk : null }) };
     hush();
     stopMic();
     render(true);
@@ -10124,7 +10128,7 @@ A${i + 1}: ${it.answer || "(skipped)"}`).join("\n\n")}`;
     // 홈
     // 5분 퀴즈
     qzStart() {
-      const d = QZ(), nx = nextOf(d);
+      const d = QZ(), nx = nextOf(d, picked());
       if (nx && nx.stage >= SPEAK_STAGE) startSpeak(nx.qk);
       else if (nx) startQuiz(nx.qk, nx.stage, "unit");
       else if (qzDue(d).length) startQuiz(null, 0, "review");

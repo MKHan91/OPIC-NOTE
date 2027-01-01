@@ -291,17 +291,20 @@ export function quizDoc(raw: any): QuizDoc {
   const gq = Math.round(+r.goalQ);
   return { u, rv, days, goal: Math.max(1, Math.min(3, Math.round(+r.goal) || 1)), goalQ: GOALS_Q.indexOf(gq) >= 0 ? gq : 4 };
 }
-/** 풀 차례: 오늘 레슨의 질문이 먼저, 그다음 이번 주, 지난 주(가까운 주부터), 마지막으로 앞으로 올 주 */
-export function orderOf(day: string): { u: Unit; today: boolean }[] {
+/** 풀 차례: 오늘 레슨의 질문이 먼저, 그다음 이번 주, 지난 주(가까운 주부터), 마지막으로 앞으로 올 주. from: 학습 길에서 직접 고른 질문이 있으면 그 질문부터 같은 묶음을 먼저 */
+export function orderOf(day: string, from = ''): { u: Unit; today: boolean }[] {
   const U = units(), pl = plan(day), first: Unit[] = [];
   pl.qs.forEach((q: any) => { const x = unitOf(q.qk); if (x && first.indexOf(x) < 0) first.push(x); });
   const cur = pl.special ? 0 : Math.min(8, pl.C || 0), rank = (sec: number) => sec === cur ? 0 : sec < cur ? cur - sec : 100 + sec;
   const rest = U.map((x, i) => ({ x, i })).filter(o => first.indexOf(o.x) < 0).sort((a, b) => rank(a.x.sec) - rank(b.x.sec) || a.i - b.i).map(o => o.x);
-  return first.map(x => ({ u: x, today: true })).concat(rest.map(x => ({ u: x, today: false })));
+  const all = first.map(x => ({ u: x, today: true })).concat(rest.map(x => ({ u: x, today: false }))), f = unitOf(from);
+  if (!f) return all;
+  const S = U.filter(x => x.sec === f.sec), i = S.indexOf(f);
+  return S.slice(i).concat(S.slice(0, i)).map(x => ({ u: x, today: first.indexOf(x) >= 0 })).concat(all.filter(o => o.u.sec !== f.sec));
 }
 /** 다음에 풀 퀴즈(만드는 길에서 곁들일 때): 퀴즈 세 번이 남은 첫 질문 */
-export function nextUp(u: Record<string, number>, day: string): { qk: string; stage: number; today: boolean } | null {
-  const o = orderOf(day).find(x => (u[x.u.qk] || 0) < 3);
+export function nextUp(u: Record<string, number>, day: string, from = ''): { qk: string; stage: number; today: boolean } | null {
+  const o = orderOf(day, from).find(x => (u[x.u.qk] || 0) < 3);
   return o ? { qk: o.u.qk, stage: u[o.u.qk] || 0, today: o.today } : null;
 }
 /** 실전 답하기의 단계 번호(퀴즈 세 번 0~2 다음) */
@@ -310,8 +313,8 @@ export const SPEAK_STAGE = 3;
  * 퀴즈 길의 다음 걸음: 질문마다 퀴즈 세 번을 끝내면 실전 답하기(stage 3)까지 하고 다음 질문으로 넘어갑니다.
  * spoke: 그 질문에 길게 답한 기록이 있는지(레슨에서 답한 것도 칩니다)
  */
-export function nextStep(u: Record<string, number>, spoke: (qk: string) => boolean, day: string): { qk: string; stage: number; today: boolean } | null {
-  const o = orderOf(day).find(x => (u[x.u.qk] || 0) < 3 || !spoke(x.u.qk));
+export function nextStep(u: Record<string, number>, spoke: (qk: string) => boolean, day: string, from = ''): { qk: string; stage: number; today: boolean } | null {
+  const o = orderOf(day, from).find(x => (u[x.u.qk] || 0) < 3 || !spoke(x.u.qk));
   return o ? { qk: o.u.qk, stage: Math.min(SPEAK_STAGE, u[o.u.qk] || 0), today: o.today } : null;
 }
 /** 퀴즈 길에서 끝낸 걸음 수: 질문마다 퀴즈 세 번과 실전 답하기 한 번 */

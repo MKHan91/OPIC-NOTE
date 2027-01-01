@@ -364,6 +364,11 @@ console.log(`길게 말하기: 질문 유형 ${Object.keys(FRAMES).length}개 ×
   if (!n1 || n1.qk !== 'c1-tue1' || n1.stage !== 0 || !n1.today || !n2 || n2.qk !== 'c1-tue2' || !n3 || n3.qk !== 'c1-mon1' || n3.today || !n4 || n4.qk !== 's-d1' || !n5 || n5.qk !== 'c2-mon1' || n5.stage !== 1 || nextUp(full, '2026-12-22') || stagesDone(full) !== U.length * 3) problems.push('다음 퀴즈 고르기가 다름');
   // 학습법(퀴즈 길): 단계마다 그 질문이 나오는 레슨 날짜, 풀 차례, 실전 답하기까지의 다음 걸음, 하루 목표, 주간 집계, 고비 축하
   U.forEach(u => { const q = plan(u.k).qs.find((x: any) => x.qk === u.qk); if (!q || q.text !== u.text) problems.push(`${u.qk}: 실전 답하기에 쓸 질문을 ${u.k} 레슨에서 찾지 못함`); });
+  // 학습 길에서 직접 고른 질문: 끝까지 이어서, 그다음 같은 묶음을 한 바퀴, 묶음을 다 하면 원래 차례
+  const base = U.filter(u => u.sec === 0).map(u => u.qk), no = () => false, allBase: Record<string, number> = {}; base.forEach(q => { allBase[q] = 3; });
+  const P = (u: Record<string, number>, sp: (qk: string) => boolean, from: string) => { const r = nextStep(u, sp, '2026-12-22', from); return r ? r.qk + ':' + r.stage : ''; }, last = base[base.length - 1];
+  if (P({ [base[0]]: 1 }, no, base[0]) !== base[0] + ':1' || P({ [base[0]]: 3 }, no, base[0]) !== base[0] + ':' + SPEAK_STAGE || P({ [base[0]]: 3 }, q => q === base[0], base[0]) !== base[1] + ':0' || P({ [last]: 3 }, q => q === last, last) !== base[0] + ':0' || P(allBase, q => base.indexOf(q) >= 0, base[0]) !== 'c1-tue1:0' || P({}, no, '없는 질문') !== 'c1-tue1:0') problems.push('직접 고른 질문 뒤의 차례가 다름');
+  U.forEach(u => { const o = orderOf('2026-12-22', u.qk); if (o.length !== U.length || new Set(o.map(x => x.u.qk)).size !== U.length || o[0].u !== u) problems.push(`${u.qk}: 고른 뒤의 차례에 빠지거나 겹친 질문이 있음`); });
   const O = orderOf('2026-12-22');
   if (O.length !== U.length || new Set(O.map(o => o.u.qk)).size !== U.length || O[0].u.qk !== 'c1-tue1' || O[1].u.qk !== 'c1-tue2' || !O[1].today || O[2].today || O[2].u.qk !== 'c1-mon1') problems.push('퀴즈를 푸는 차례가 다름');
   ['2026-12-18', '2026-12-22', '2026-12-27', '2027-01-13', '2027-03-02'].forEach(day => { [{}, { 'c1-tue1': 3 }, full, { ...full, 'c3-a1': 2 }].forEach((u: any) => { const a = nextUp(u, day), o = orderOf(day).find(x => (u[x.u.qk] || 0) < 3); if ((a ? a.qk + a.stage + a.today : '') !== (o ? o.u.qk + (u[o.u.qk] || 0) + o.today : '')) problems.push(`${day}: 다음 퀴즈와 푸는 차례가 어긋남`); }); });

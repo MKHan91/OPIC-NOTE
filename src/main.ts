@@ -66,7 +66,9 @@ const spokeFn = () => { const set = new Set<string>(attempts().map((a: any) => a
 const dayCount = (d: QuizDoc) => { const k = today(); return ((d.days[k] || [0])[0] || 0) + (quizWay() ? attempts().filter((a: any) => a.date === k).length : 0); };
 const dayGoal = (d: QuizDoc) => quizWay() ? d.goalQ : d.goal;
 /** 다음에 할 것. 퀴즈 길에서는 퀴즈 세 번 뒤에 실전 답하기(stage 3)가 이어집니다. */
-const nextOf = (d: QuizDoc) => quizWay() ? nextStep(d.u, spokeFn(), today()) : nextUp(d.u, today());
+const nextOf = (d: QuizDoc, from = '') => quizWay() ? nextStep(d.u, spokeFn(), today(), from) : nextUp(d.u, today(), from);
+/** 학습 길에서 골라 푸는 중이면 그 질문(펼쳐 둔 칸). 다음 퀴즈가 다른 주차로 넘어가지 않게 합니다. */
+const picked = (): string => ui.qpath && ui.pathUnit || '';
 const knownMap = (): any => (S.meta.expr && S.meta.expr.known) || {};
 /** 지금 변형 회차. 8주 과정을 한 바퀴 돌 때마다 1씩 늘어납니다(0이면 기본). */
 const curRound = (): number => plan(today()).round || 0;
@@ -1747,7 +1749,7 @@ function qzFinish() {
   d.days[k] = [day[0] + 1, day[1] + Q.first, day[2] + Q.total];
   saveQuiz(d);
   const dayN = dayCount(d), goal = dayGoal(d);
-  Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1000), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN, goal, goalNow: dayN - 1 < goal && dayN >= goal, next: nextOf(d), marks: milestones({ streak0, streak1: streak(), u0, u1: d.u, qk: Q.mode === 'unit' ? Q.qk : null }) };
+  Q.fin = { acc: Math.round(Q.first / Math.max(1, Q.total) * 100), secs: Math.round((Date.now() - Q.t0) / 1000), wrongN: Q.wrong.length, gradN: grad, streak: streak(), dayN, goal, goalNow: dayN - 1 < goal && dayN >= goal, next: nextOf(d, picked()), marks: milestones({ streak0, streak1: streak(), u0, u1: d.u, qk: Q.mode === 'unit' ? Q.qk : null }) };
   hush(); stopMic(); render(true); scrollTop();
   const pb = $('#pbody'); if (pb) pb.focus({ preventScroll: true });
 }
@@ -2202,7 +2204,7 @@ const A: any = {
   libPractice(b: any) { const pl = withRound(plan(b.dataset.k), +b.dataset.r || 0), q = pl.qs.find((x: any) => x.qk === b.dataset.qk); if (q) startSingle(q, { typeKo: pl.type, topicKo: pl.topic, group: pl.group }); },
   // 홈
   // 5분 퀴즈
-  qzStart() { const d = QZ(), nx = nextOf(d); if (nx && nx.stage >= SPEAK_STAGE) startSpeak(nx.qk); else if (nx) startQuiz(nx.qk, nx.stage, 'unit'); else if (qzDue(d).length) startQuiz(null, 0, 'review'); else { ui.quiz = null; ui.qpath = true; render(true); scrollTop(); } },
+  qzStart() { const d = QZ(), nx = nextOf(d, picked()); if (nx && nx.stage >= SPEAK_STAGE) startSpeak(nx.qk); else if (nx) startQuiz(nx.qk, nx.stage, 'unit'); else if (qzDue(d).length) startQuiz(null, 0, 'review'); else { ui.quiz = null; ui.qpath = true; render(true); scrollTop(); } },
   qzUnit(b: any) { startQuiz(b.dataset.qk, +b.dataset.s || 0, 'unit'); },
   qzSpeak(b: any) { startSpeak(b.dataset.qk); },
   qzReview() { startQuiz(null, 0, 'review'); },
