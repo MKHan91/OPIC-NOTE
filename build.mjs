@@ -28,8 +28,8 @@ writeFileSync('dist/site/index.html', `<!DOCTYPE html>
 <head>
 ${head}
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-hi-192.png">
+<link rel="apple-touch-icon" href="icon-hi-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
