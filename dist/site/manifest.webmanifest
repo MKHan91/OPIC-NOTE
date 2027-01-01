@@ -1,6 +1,6 @@
 {
-  "name": "OPIc AL 스피킹 노트",
-  "short_name": "AL 노트",
+  "name": "OPIc Note",
+  "short_name": "OPIc Note",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

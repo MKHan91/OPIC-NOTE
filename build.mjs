@@ -14,7 +14,7 @@ const shell = readFileSync('src/shell.html', 'utf8');
 const js = readFileSync('dist/site/app.js', 'utf8');
 const head = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OPIc AL 스피킹 노트</title>
+<title>OPIc Note</title>
 <meta name="claude:search" content="OPIc 영어 말하기 시험의 AL 등급을 목표로 매일 연습하는 개인용 학습 앱. 홈의 주간 학습 경로에서 오늘 레슨을 열면 진행 막대가 있는 전체 화면에서 배우기, 연습, 실전 순서로 질문 듣기, AL 추천 답변 따라 말하기, 큰 마이크로 답하기, 자가 점검을 한 단계씩 넘긴다. 연속 학습일, 표현 복습 카드, 기록, 분석, 모의고사 탭이 있다. 남색 잉크와 세리프 영어 지문. 스피킹 코치, 오픽 연습 노트.">
 <meta name="theme-color" content="#2447D6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
